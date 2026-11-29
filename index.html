@@ -1,12 +1,31 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+    <!-- Google Tag Manager / Google Analytics (GTM-WTRSNHL6) -->
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WTRSNHL6"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'GTM-WTRSNHL6');
+
+      function trackGameEvent(eventName, params = {}) {
+        try {
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({ event: eventName, ...params });
+          if (typeof gtag === 'function') {
+            gtag('event', eventName, params);
+          }
+        } catch (e) {}
+      }
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>프로야구 인생극장 - KBO & MLB 커리어 시뮬레이터</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <style>
         body {
             font-family: 'Noto Sans KR', 'Inter', sans-serif;
@@ -274,6 +293,18 @@
                         <div id="handedness-options" class="grid grid-cols-3 gap-3"></div>
                     </div>
 
+                    <!-- 시그니처 주무기 구종 / 타격 스타일 선택 -->
+                    <div id="signature-style-section" class="space-y-3">
+                        <div id="bat-style-picker">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">🏏 시그니처 타격 성향 특화</label>
+                            <div id="bat-style-options" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+                        </div>
+                        <div id="pitch-style-picker" class="hidden">
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">🔥 시그니처 주무기 결정구 구종</label>
+                            <div id="pitch-style-options" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5"></div>
+                        </div>
+                    </div>
+
                     <!-- 피지컬 타입 선택 -->
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">피지컬 타입</label>
@@ -335,6 +366,8 @@
                             <span id="ui-trust-pill" class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/30 text-sky-300 font-bold">📋 감독 신뢰도 50</span>
                             <span id="ui-rival-pill" class="px-2 py-0.5 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 font-bold">⚔️ 라이벌 탐색 중</span>
                             <span id="ui-life-pill" class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 text-amber-200 font-bold">🌱 루키 싱글 라이프</span>
+                            <span id="ui-signature-pill" class="px-2 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-bold">🏏 시그니처: 스프레이 히터 Lv.1</span>
+                            <span id="ui-form-state-pill" class="hidden px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black">🔥 ZONE 각성 모드</span>
                         </div>
                     </div>
                 </div>
@@ -371,6 +404,19 @@
                         </div>
                     </div>
                 </div>
+            </div>
+
+            <!-- 📰 실시간 스포츠 뉴스 & 여론 헤드라인 티커 -->
+            <div class="bg-slate-950/95 border border-slate-800 rounded-xl px-3.5 py-2.5 flex items-center gap-3 shadow-md">
+                <span id="ui-news-tag" class="shrink-0 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-black tracking-wider">
+                    📰 SPORTS HEADLINE
+                </span>
+                <div id="ui-news-headline" class="text-xs sm:text-sm font-bold text-slate-100 truncate flex-grow">
+                    개막을 앞둔 스프링캠프, 올 시즌 새로운 스타 탄생을 예고하고 있습니다.
+                </div>
+                <button type="button" onclick="rotateSportsHeadline()" title="다른 기사 보기" class="shrink-0 w-7 h-7 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs flex items-center justify-center transition">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                </button>
             </div>
 
             <!-- 중앙 2단 그리드: 좌측(능력치 + 특수배지) / 우측(반시즌 스케줄 & 실행) -->
@@ -599,6 +645,24 @@
                     </div>
                 </div>
 
+                <!-- 🏛️ 3D 명예의 전당 헌액 기념 동판 & 트로피 (75% 이상 헌액 시 표시) -->
+                <div id="hof-3d-induction-box" class="hidden my-6 bg-gradient-to-b from-indigo-950/70 via-slate-950 to-slate-950 border-2 border-amber-400/70 rounded-2xl p-4 sm:p-5 shadow-[0_0_40px_rgba(251,191,36,0.2)]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <span class="px-2.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black tracking-wider">🏛️ 3D HALL OF FAME PLAQUE</span>
+                            <h3 id="hof-3d-title" class="text-base sm:text-lg font-black text-white mt-1">명예의 전당 3D 헌액 기념 동판</h3>
+                        </div>
+                        <button type="button" onclick="burstHof3DConfetti()" class="px-3 py-1.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-400/50 text-amber-300 text-xs font-black transition">
+                            ✨ 3D 골든 폭죽 다시 터뜨리기
+                        </button>
+                    </div>
+                    <div id="hof-3d-canvas-wrap" class="relative w-full h-64 sm:h-72 rounded-xl overflow-hidden border border-amber-500/35 bg-slate-950 cursor-grab active:cursor-grabbing select-none"></div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 mt-2">
+                        <span>마우스 드래그 또는 손가락 터치로 360° 회전 가능 (모바일 최적화 렌더링)</span>
+                        <span id="hof-3d-caption" class="text-amber-300 font-bold">HALL OF FAME</span>
+                    </div>
+                </div>
+
                 <!-- 한미 통산 핵심 기록 요약 -->
                 <div class="my-6">
                     <div class="flex items-center justify-between mb-2">
@@ -729,6 +793,42 @@
             <button type="button" onclick="closeChampionshipModal()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-black text-sm sm:text-base shadow-xl transition">
                 🎉 우승 트로피 번쩍! 시즌 결산 &amp; 시상식 보기
             </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 모달 11: 국제대회 (WBC · 아시안게임 · 프리미어12) 국가대표 차출 모달 -->
+    <!-- ========================================== -->
+    <div id="modal-intl-tournament" class="hidden fixed inset-0 z-[58] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-sky-400/70 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-[0_0_50px_rgba(56,189,248,0.28)]">
+            <div class="px-6 py-4 border-b border-slate-800 bg-gradient-to-r from-sky-950/80 via-indigo-950/70 to-slate-900 flex items-center justify-between">
+                <div>
+                    <span id="intl-modal-badge" class="inline-block px-2.5 py-0.5 rounded bg-sky-400 text-slate-950 text-[11px] font-black mb-1">
+                        🇰🇷 NATIONAL TEAM CALL-UP
+                    </span>
+                    <h3 id="intl-modal-title" class="font-black text-lg sm:text-xl text-white">2026 월드 베이스볼 클래식(WBC) 국가대표 발탁!</h3>
+                    <p id="intl-modal-subtitle" class="text-xs text-sky-200 mt-0.5">전반기 부문별 상위권 맹활약으로 태극마크를 달았습니다</p>
+                </div>
+            </div>
+            <div id="intl-modal-body" class="p-5 overflow-auto space-y-4 text-xs sm:text-sm"></div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 모달 12: 가을야구 (한국시리즈 · 월드시리즈 7차전 승부처 개입) 모달 -->
+    <!-- ========================================== -->
+    <div id="modal-postseason-clutch" class="hidden fixed inset-0 z-[59] bg-slate-950/92 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border-2 border-amber-400/80 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-[0_0_55px_rgba(251,191,36,0.3)]">
+            <div class="px-6 py-4 border-b border-slate-800 bg-gradient-to-r from-amber-950/80 via-rose-950/50 to-slate-900 flex items-center justify-between">
+                <div>
+                    <span id="ps-modal-badge" class="inline-block px-2.5 py-0.5 rounded bg-amber-400 text-slate-950 text-[11px] font-black mb-1">
+                        🔥 POSTSEASON GAME 7 CLUTCH
+                    </span>
+                    <h3 id="ps-modal-title" class="font-black text-lg sm:text-xl text-white">한국시리즈 7차전 9회말 — 운명의 승부처!</h3>
+                    <p id="ps-modal-subtitle" class="text-xs text-amber-200 mt-0.5">당신의 선택 하나로 올 시즌 리그 우승 트로피의 향방이 결정됩니다</p>
+                </div>
+            </div>
+            <div id="ps-modal-body" class="p-5 overflow-auto space-y-4 text-xs sm:text-sm"></div>
         </div>
     </div>
 
@@ -1100,6 +1200,109 @@
             return matched || gameState.potential;
         }
 
+        // 시그니처 타격 성향 & 투수 주무기 구종 카탈로그
+        const BATTER_STYLE_CATALOG = [
+            { id: 'spray', icon: '🏏', name: '스프레이 히터', tag: '정교한 교타자', desc: '컨택 +2 · 타율 보정 & 삼진율 대폭 감소' },
+            { id: 'pull_power', icon: '💥', name: '어퍼스윙 풀히터', tag: '거포 슬러거', desc: '파워 +2 · 홈런 전환율 & 장타율 극대화' },
+            { id: 'obp_eye', icon: '👁️', name: '볼넷 제조기', tag: '출루 머신', desc: '선구안 +2 · 볼넷 출루율(OBP) 대폭 상승' },
+            { id: 'five_tool', icon: '⚡', name: '호타준족 5툴', tag: '올라운드 야수', desc: '주루·수비 +1 · 2·3루타 및 도루 성공률↑' }
+        ];
+
+        const PITCHER_WEAPON_CATALOG = [
+            { id: 'heater', icon: '🔥', name: '포심/투심 강속구', tag: '파이어볼러', desc: '구속 +2 · 9이닝당 탈삼진(K/9) 대폭 증가' },
+            { id: 'sweeper', icon: '🌀', name: '고속 스위퍼/슬라이더', tag: '탈삼진 머신', desc: '변화구 +2 · 피안타 억제 및 헛스윙 유도' },
+            { id: 'splitter', icon: '⬇️', name: '낙차 큰 포크/스플리터', tag: '위기관리 결정구', desc: '변화구·제구 +1 · 피홈런 억제 & ERA 방어' },
+            { id: 'changeup', icon: '🎯', name: '칼날 체인지업/커브', tag: '이닝 이터', desc: '제구·스태미나 +1 · 투구수 절약 & 이닝↑' }
+        ];
+
+        function getSignatureMasteryLevel(exp = 0) {
+            if (exp >= 18) return 3;
+            if (exp >= 7) return 2;
+            return 1;
+        }
+
+        function ensureSignatureState(state) {
+            if (!state) return;
+            if (!state.batStyle) state.batStyle = 'spray';
+            if (!state.pitchWeapon) state.pitchWeapon = 'heater';
+            if (state.signatureExp === undefined) state.signatureExp = 0;
+            if (!state.formState) state.formState = { status: 'normal', weeksLeft: 0, slumpStreak: 0 };
+            if (!state.milestonesAchieved) state.milestonesAchieved = [];
+        }
+
+        // 대기록 (마일스톤) 정의
+        const MILESTONE_DEFINITIONS = [
+            // 단일 시즌 대기록
+            { id: 'season_30_30', type: 'season', pos: 'bat', check: (s) => s.hr >= 30 && s.sb >= 30, title: '30홈런-30도루 클럽 달성', icon: '⚡', pop: 12, bonus: 3000, hof: 10 },
+            { id: 'season_40_40', type: 'season', pos: 'bat', check: (s) => s.hr >= 40 && s.sb >= 40, title: '역사적인 40홈런-40도루 클럽', icon: '🦄', pop: 20, bonus: 8000, hof: 18 },
+            { id: 'season_200h', type: 'season', pos: 'bat', check: (s) => s.h >= 200, title: '단일 시즌 200안타 돌파', icon: '🏏', pop: 12, bonus: 3000, hof: 10 },
+            { id: 'season_40hr', type: 'season', pos: 'bat', check: (s) => s.hr >= 40, title: '단일 시즌 40홈런 거포 등극', icon: '💣', pop: 10, bonus: 2500, hof: 8 },
+            { id: 'season_20w', type: 'season', pos: 'pit', check: (s) => s.wins >= 20, title: '단일 시즌 20승 에이스 등극', icon: '👑', pop: 15, bonus: 4000, hof: 12 },
+            { id: 'season_200k', type: 'season', pos: 'pit', check: (s) => s.so >= 200, title: '단일 시즌 200탈삼진 돌파', icon: '🔥', pop: 12, bonus: 3000, hof: 10 },
+            // 한미 통산 누적 대기록
+            { id: 'career_1000h', type: 'career', pos: 'bat', check: (c) => c.h >= 1000, title: '한미 통산 1,000안타 달성', icon: '🏅', pop: 6, bonus: 1500, hof: 5 },
+            { id: 'career_2000h', type: 'career', pos: 'bat', check: (c) => c.h >= 2000, title: '한미 통산 2,000안타 대기록', icon: '🏆', pop: 15, bonus: 5000, hof: 14 },
+            { id: 'career_2500h', type: 'career', pos: 'bat', check: (c) => c.h >= 2500, title: '한미 통산 2,500안타 전설의 반열', icon: '👑', pop: 22, bonus: 10000, hof: 20 },
+            { id: 'career_200hr', type: 'career', pos: 'bat', check: (c) => c.hr >= 200, title: '한미 통산 200홈런 달성', icon: '💥', pop: 8, bonus: 2000, hof: 6 },
+            { id: 'career_300hr', type: 'career', pos: 'bat', check: (c) => c.hr >= 300, title: '한미 통산 300홈런 대기록', icon: '🏆', pop: 15, bonus: 5000, hof: 14 },
+            { id: 'career_400hr', type: 'career', pos: 'bat', check: (c) => c.hr >= 400, title: '한미 통산 400홈런 불멸의 거포', icon: '👑', pop: 22, bonus: 10000, hof: 20 },
+            { id: 'career_1000rbi', type: 'career', pos: 'bat', check: (c) => c.rbi >= 1000, title: '한미 통산 1,000타점 해결사', icon: '⚡', pop: 12, bonus: 4000, hof: 10 },
+            { id: 'career_100w', type: 'career', pos: 'pit', check: (c) => c.wins >= 100, title: '한미 통산 100승 에이스', icon: '🏅', pop: 10, bonus: 3000, hof: 8 },
+            { id: 'career_150w', type: 'career', pos: 'pit', check: (c) => c.wins >= 150, title: '한미 통산 150승 대기록', icon: '🏆', pop: 18, bonus: 6000, hof: 15 },
+            { id: 'career_200w', type: 'career', pos: 'pit', check: (c) => c.wins >= 200, title: '한미 통산 200승 불멸의 철완', icon: '👑', pop: 25, bonus: 12000, hof: 22 },
+            { id: 'career_1500k', type: 'career', pos: 'pit', check: (c) => c.so >= 1500, title: '한미 통산 1,500탈삼진 돌파', icon: '🔥', pop: 10, bonus: 3000, hof: 8 },
+            { id: 'career_2000k', type: 'career', pos: 'pit', check: (c) => c.so >= 2000, title: '한미 통산 2,000탈삼진 닥터K', icon: '👑', pop: 18, bonus: 6000, hof: 15 }
+        ];
+
+        function checkAndAwardCareerMilestones() {
+            if (!gameState) return [];
+            ensureSignatureState(gameState);
+            const achieved = gameState.milestonesAchieved;
+            const unlocked = [];
+
+            const hasBat = gameState.position === 'batter' || gameState.position === 'twoway';
+            const hasPit = gameState.position === 'pitcher' || gameState.position === 'twoway';
+
+            const curBat = hasBat ? (gameState.position === 'twoway' ? gameState.currentSeason.batting : gameState.currentSeason) : null;
+            const curPit = hasPit ? (gameState.position === 'twoway' ? gameState.currentSeason.pitching : gameState.currentSeason) : null;
+            const totBat = hasBat ? aggregateBatterRecords(getSplitLeagueRecords(gameState, true, 'batter').all) : null;
+            const totPit = hasPit ? aggregatePitcherRecords(getSplitLeagueRecords(gameState, true, 'pitcher').all) : null;
+
+            MILESTONE_DEFINITIONS.forEach(m => {
+                const key = m.type === 'season' ? `${m.id}_${gameState.year}` : m.id;
+                if (achieved.includes(key)) return;
+
+                let passed = false;
+                if (m.pos === 'bat' && hasBat) {
+                    passed = m.type === 'season' ? m.check(curBat) : m.check(totBat);
+                } else if (m.pos === 'pit' && hasPit) {
+                    passed = m.type === 'season' ? m.check(curPit) : m.check(totPit);
+                }
+
+                if (passed) {
+                    achieved.push(key);
+                    gameState.popularity = clamp((gameState.popularity || 25) + m.pop, 0, 100);
+                    gameState.balance = (gameState.balance || 0) + m.bonus;
+                    gameState.totalSalary = (gameState.totalSalary || 0) + m.bonus;
+                    gameState.awards.push(`${gameState.year} ${m.title}`);
+                    unlocked.push(m);
+                }
+            });
+
+            if (unlocked.length > 0) {
+                unlocked.forEach(m => {
+                    addLog(
+                        `🏅 [대기록 달성!] ${m.icon} ${m.title}`,
+                        `구단 특별 격려금 <strong>+${formatMoney(m.bonus)}</strong> · 팬 인기도 +${m.pop} · 명예의 전당 영구 가산점 획득!`,
+                        'award'
+                    );
+                });
+                const first = unlocked[0];
+                showToast(`🏅 대기록 달성! ${first.icon} ${first.title} (+${formatMoney(first.bonus)})`, 'success');
+            }
+            return unlocked;
+        }
+
         function getConditionEffects(staminaVal = null) {
             const stm = staminaVal !== null ? staminaVal : (gameState ? (gameState.stamina ?? 100) : 100);
             if (stm >= 80) {
@@ -1359,6 +1562,8 @@
             fielderPos: 'SS',
             handedness: '우투좌타',
             physique: 'balanced',
+            batStyle: 'spray',
+            pitchWeapon: 'heater',
             appearance: { skin: 'warm', hair: 'short', face: 'cheerful' }
         };
 
@@ -2179,6 +2384,7 @@
             loadHallOfFame();
             renderFieldPosOptions();
             renderHandednessOptions();
+            renderSignatureStyleOptions();
             updateCreateAvatarPreview();
             const saved = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('baseball_career_sim_v3');
             if (saved) {
@@ -2192,6 +2398,8 @@
                         if (!gameState.seasonPurchasedItems) gameState.seasonPurchasedItems = [];
                         if (!gameState.itemPurchaseCounts) gameState.itemPurchaseCounts = {};
                         if (gameState.pendingMlbTransfer === undefined) gameState.pendingMlbTransfer = null;
+                        if (gameState.postingSeasonReduction === undefined) gameState.postingSeasonReduction = 0;
+                        ensureSignatureState(gameState);
                         if (gameState.stats) {
                             Object.keys(gameState.stats).forEach(k => {
                                 gameState.stats[k] = round1(gameState.stats[k]);
@@ -2305,7 +2513,51 @@
                 if (fieldSection) fieldSection.classList.add('hidden');
             }
             renderHandednessOptions();
+            renderSignatureStyleOptions();
             updateCreateAvatarPreview();
+        }
+
+        function renderSignatureStyleOptions() {
+            const batBox = document.getElementById('bat-style-options');
+            const pitBox = document.getElementById('pitch-style-options');
+            const batWrap = document.getElementById('bat-style-picker');
+            const pitWrap = document.getElementById('pitch-style-picker');
+            if (!batBox || !pitBox) return;
+
+            const showBat = createForm.position === 'batter' || createForm.position === 'twoway';
+            const showPit = createForm.position === 'pitcher' || createForm.position === 'twoway';
+            if (batWrap) batWrap.classList.toggle('hidden', !showBat);
+            if (pitWrap) pitWrap.classList.toggle('hidden', !showPit);
+
+            batBox.innerHTML = BATTER_STYLE_CATALOG.map(st => {
+                const active = createForm.batStyle === st.id;
+                return `
+                    <button type="button" onclick="selectSignatureStyle('bat', '${st.id}')"
+                        class="p-2.5 rounded-xl border-2 ${active ? 'border-emerald-500 bg-emerald-500/15 text-white' : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'} text-left transition">
+                        <div class="font-black text-xs">${st.icon} ${st.name}</div>
+                        <div class="text-[10px] text-emerald-400 font-bold mt-0.5">${st.tag}</div>
+                        <div class="text-[10px] text-slate-400 mt-1 leading-snug">${st.desc}</div>
+                    </button>
+                `;
+            }).join('');
+
+            pitBox.innerHTML = PITCHER_WEAPON_CATALOG.map(wp => {
+                const active = createForm.pitchWeapon === wp.id;
+                return `
+                    <button type="button" onclick="selectSignatureStyle('pitch', '${wp.id}')"
+                        class="p-2.5 rounded-xl border-2 ${active ? 'border-sky-400 bg-sky-500/15 text-white' : 'border-slate-700 bg-slate-900/80 text-slate-300 hover:border-slate-500'} text-left transition">
+                        <div class="font-black text-xs">${wp.icon} ${wp.name}</div>
+                        <div class="text-[10px] text-sky-400 font-bold mt-0.5">${wp.tag}</div>
+                        <div class="text-[10px] text-slate-400 mt-1 leading-snug">${wp.desc}</div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectSignatureStyle(kind, id) {
+            if (kind === 'bat') createForm.batStyle = id;
+            else createForm.pitchWeapon = id;
+            renderSignatureStyleOptions();
         }
 
         function renderFieldPosOptions() {
@@ -2440,6 +2692,20 @@
                 else { stats.stamina += 5; stats.contact += 2; stats.breaking += 2; }
             }
 
+            // 시그니처 타격 성향 / 주무기 구종 초기 보너스 적용
+            if (createForm.position === 'batter' || createForm.position === 'twoway') {
+                if (createForm.batStyle === 'spray') stats.contact += 2;
+                else if (createForm.batStyle === 'pull_power') stats.power += 2;
+                else if (createForm.batStyle === 'obp_eye') stats.eye += 2;
+                else if (createForm.batStyle === 'five_tool') { stats.speed += 1; stats.defense = (stats.defense || 40) + 1; }
+            }
+            if (createForm.position === 'pitcher' || createForm.position === 'twoway') {
+                if (createForm.pitchWeapon === 'heater') stats.velocity += 2;
+                else if (createForm.pitchWeapon === 'sweeper') stats.breaking += 2;
+                else if (createForm.pitchWeapon === 'splitter') { stats.breaking += 1; stats.control += 1; }
+                else if (createForm.pitchWeapon === 'changeup') { stats.control += 1; stats.stamina += 1; }
+            }
+
             const aiLeague = generateAILeagueRosters(team, 'KBO');
 
             gameState = {
@@ -2464,6 +2730,10 @@
                 rivalTeam: null,
                 lifeStatus: '🌱 루키 싱글 라이프',
                 milestonesAchieved: [],
+                batStyle: createForm.batStyle || 'spray',
+                pitchWeapon: createForm.pitchWeapon || 'heater',
+                signatureExp: 0,
+                formState: { status: 'normal', weeksLeft: 0, slumpStreak: 0 },
                 twowayTab: 'batter',
                 age: startAge,
                 year: 2026,
@@ -2476,6 +2746,7 @@
                 seasonPurchasedItems: [],
                 itemPurchaseCounts: {},
                 pendingMlbTransfer: null,
+                postingSeasonReduction: 0,
                 campCount: 0,
                 totalSalary: isCollege ? 5000 : 3000,
                 faContractYearsLeft: 0,
@@ -2502,6 +2773,11 @@
 
             clearAllStatDeltas();
             saveGame();
+            trackGameEvent('rookie_created', {
+                position: createForm.position,
+                origin: createForm.origin,
+                team: team
+            });
             showGameScreen();
             updateDashboardUI();
             openSpringCampModal(true, `${team} 입단을 환영합니다! 신인 스프링캠프를 시작합니다.`);
@@ -2597,6 +2873,41 @@
             if (trEl) trEl.textContent = `📋 감독 신뢰도 ${gameState.managerTrust}`;
             if (rvEl) rvEl.textContent = gameState.rivalName ? `⚔️ 라이벌: ${gameState.rivalName} (${gameState.rivalTeam})` : '⚔️ 라이벌 탐색 중';
             if (lfEl) lfEl.textContent = gameState.lifeStatus || '🌱 루키 싱글 라이프';
+            ensureSignatureState(gameState);
+            const sigEl = document.getElementById('ui-signature-pill');
+            if (sigEl) {
+                const lv = getSignatureMasteryLevel(gameState.signatureExp || 0);
+                const lvTag = lv === 3 ? 'MAX(Lv.3)' : `Lv.${lv}`;
+                if (gameState.position === 'twoway') {
+                    const bObj = BATTER_STYLE_CATALOG.find(x => x.id === gameState.batStyle) || BATTER_STYLE_CATALOG[0];
+                    const pObj = PITCHER_WEAPON_CATALOG.find(x => x.id === gameState.pitchWeapon) || PITCHER_WEAPON_CATALOG[0];
+                    sigEl.textContent = `${bObj.icon}${bObj.name} · ${pObj.icon}${pObj.name} [${lvTag}]`;
+                    sigEl.title = `타격: ${bObj.desc} / 투구: ${pObj.desc}`;
+                } else if (gameState.position === 'batter') {
+                    const bObj = BATTER_STYLE_CATALOG.find(x => x.id === gameState.batStyle) || BATTER_STYLE_CATALOG[0];
+                    sigEl.textContent = `${bObj.icon} 시그니처: ${bObj.name} [${lvTag}]`;
+                    sigEl.title = bObj.desc;
+                } else {
+                    const pObj = PITCHER_WEAPON_CATALOG.find(x => x.id === gameState.pitchWeapon) || PITCHER_WEAPON_CATALOG[0];
+                    sigEl.textContent = `${pObj.icon} 주무기: ${pObj.name} [${lvTag}]`;
+                    sigEl.title = pObj.desc;
+                }
+            }
+            const formEl = document.getElementById('ui-form-state-pill');
+            if (formEl) {
+                const fs = gameState.formState || { status: 'normal', weeksLeft: 0 };
+                if (fs.status === 'zone') {
+                    formEl.classList.remove('hidden');
+                    formEl.className = 'px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400 text-amber-300 font-black animate-pulse';
+                    formEl.textContent = `🔥 ZONE 각성 모드 (+4.5 · 잔여 ${fs.weeksLeft}주)`;
+                } else if (fs.status === 'slump') {
+                    formEl.classList.remove('hidden');
+                    formEl.className = 'px-2 py-0.5 rounded-md bg-rose-500/20 border border-rose-500/50 text-rose-300 font-black';
+                    formEl.textContent = `😓 슬럼프 (-3.0 · 탈출까지 ${fs.weeksLeft}주)`;
+                } else {
+                    formEl.classList.add('hidden');
+                }
+            }
             const traitBadge = document.getElementById('ui-trait-badge');
             if (gameState.trait) {
                 traitBadge.textContent = gameState.trait.name;
@@ -2701,6 +3012,101 @@
             renderPaceButtons();
             renderSeasonStatsCard();
             renderLogs();
+            updateSportsNewsTicker();
+        }
+
+        let newsHeadlineIndex = 0;
+
+        function buildDynamicSportsHeadlines() {
+            if (!gameState) return [];
+            const league = gameState.league || 'KBO';
+            const name = gameState.name;
+            const team = gameState.team;
+            const ovr = getPlayerOverall();
+            const isTwoWay = gameState.position === 'twoway';
+            const isBat = gameState.position === 'batter';
+            const kboSeasons = (gameState.careerHistory || []).filter(r => (r.league || 'KBO') === 'KBO').length;
+            const reqPost = getRequiredPostingSeasons();
+            const headlines = [];
+
+            // 1. 성적 기반 실시간 기사
+            if (isTwoWay) {
+                const bm = calcBatterMetrics(gameState.currentSeason.batting);
+                const pm = calcPitcherMetrics(gameState.currentSeason.pitching);
+                if (bm.pa > 0 || pm.ip > 0) {
+                    if (bm.hr >= 15 && pm.wins >= 7) {
+                        headlines.push({ tag: '🦄 신드롬', cls: 'bg-amber-500/20 border-amber-400/50 text-amber-300', text: `[특집] "만화 야구가 현실로!" ${team} ${name}, ${bm.hr}홈런-${pm.wins}승 동시 질주에 리그 열광` });
+                    } else {
+                        headlines.push({ tag: '⚾ 이도류 리포트', cls: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300', text: `[현장] 투타 겸업 강행군 소화 중인 ${name}, 타율 ${bm.avg} · ERA ${pm.era} 기록 중` });
+                    }
+                }
+            } else if (isBat) {
+                const m = calcBatterMetrics(gameState.currentSeason);
+                if (m.pa >= 40) {
+                    if (m.avgNum >= 0.330 || m.opsNum >= 0.950) {
+                        headlines.push({ tag: '🔥 MVP 레이스', cls: 'bg-amber-500/20 border-amber-400/50 text-amber-300', text: `[속보] "${name} 거를 타선이 없다" 타율 ${m.avg} · ${m.hr}홈런 · OPS ${m.ops} 괴물 모드 가동!` });
+                    } else if (m.avgNum < 0.225 && m.pa >= 80) {
+                        headlines.push({ tag: '⚠️ 슬럼프 주의보', cls: 'bg-rose-500/20 border-rose-500/40 text-rose-300', text: `[여론] 타율 ${m.avg} 침묵 길어지는 ${team} ${name}, 타격 밸런스 회복이 시급하다` });
+                    } else {
+                        headlines.push({ tag: '📊 시즌 브리핑', cls: 'bg-sky-500/20 border-sky-500/40 text-sky-300', text: `[리포트] ${team} 핵심 타자 ${name}, 현재 ${m.h}안타 ${m.hr}홈런 ${m.rbi}타점 순항 중` });
+                    }
+                }
+            } else {
+                const m = calcPitcherMetrics(gameState.currentSeason);
+                if (m.ip >= 15) {
+                    if (m.eraNum <= 2.40) {
+                        headlines.push({ tag: '🔥 언터처블', cls: 'bg-amber-500/20 border-amber-400/50 text-amber-300', text: `[속보] "공략 불가!" ${team} 에이스 ${name}, ERA ${m.era} · ${m.wins}승 · ${m.so}K 압도적 피칭` });
+                    } else if (m.eraNum >= 5.20 && m.ip >= 25) {
+                        headlines.push({ tag: '⚠️ 제구 난조', cls: 'bg-rose-500/20 border-rose-500/40 text-rose-300', text: `[여론] 시즌 ERA ${m.era} 고전 중인 ${name}, 투구폼 재점검과 컨디션 관리 목소리` });
+                    } else {
+                        headlines.push({ tag: '📊 마운드 리포트', cls: 'bg-sky-500/20 border-sky-500/40 text-sky-300', text: `[리포트] ${team} 선발진의 축 ${name}, ${m.ip.toFixed(1)}이닝 ${m.wins}승 ${m.losses}패 (ERA ${m.era}) 기록` });
+                    }
+                }
+            }
+
+            // 2. MLB 포스팅 / 적응기 / FA 관련 기사
+            if (gameState.pendingMlbTransfer) {
+                headlines.push({ tag: '✈️ 빅리그 확정', cls: 'bg-sky-500/20 border-sky-400/50 text-sky-300', text: `[오피셜] ${name}, 올 시즌 종료 후 ${gameState.pendingMlbTransfer.team} 합류… 유종의 미 노린다` });
+            } else if (league === 'KBO' && kboSeasons >= reqPost - 1 && ovr >= 70) {
+                headlines.push({ tag: '🇺🇸 MLB 스카우트', cls: 'bg-indigo-500/20 border-indigo-400/50 text-indigo-300', text: `[루머] MLB 구단 스카우트진, ${team} ${name} 경기 집중 관찰… 빅리그 포스팅 초읽기` });
+            } else if (league === 'MLB' && (gameState.mlbAdaptationHalves || 0) > 0) {
+                headlines.push({ tag: '🇺🇸 빅리그 적응기', cls: 'bg-rose-500/20 border-rose-500/40 text-rose-300', text: `[현지언론] "MLB 강속구와 이동 거리에 적응 중" ${team} ${name}, 진가 발휘할까` });
+            }
+
+            // 3. 라이벌 / 자산 / 인기도 서사 기사
+            if (gameState.rivalName) {
+                headlines.push({ tag: '⚔️ 라이벌 매치', cls: 'bg-rose-500/20 border-rose-500/40 text-rose-300', text: `[기획] ${name} vs ${gameState.rivalName}(${gameState.rivalTeam}), 리그 최고 자리를 건 자존심 대결` });
+            }
+            if ((gameState.purchasedItems || []).includes('kbo_team_owner') || (gameState.purchasedItems || []).includes('mlb_group_owner')) {
+                headlines.push({ tag: '👑 야구계 거물', cls: 'bg-amber-500/20 border-amber-400/50 text-amber-300', text: `[화제] 현역 선수이자 구단주! ${name}의 파격적인 야구계 투자에 팬들 환호` });
+            } else if ((gameState.popularity || 20) >= 75) {
+                headlines.push({ tag: '💖 전국구 스타', cls: 'bg-pink-500/20 border-pink-400/50 text-pink-300', text: `[인기] 올스타 팬투표 1위 후보 ${name}, 유니폼 품절 대란 이어가` });
+            }
+
+            if (headlines.length === 0) {
+                headlines.push({
+                    tag: '⚾ KBO·MLB 소식',
+                    cls: 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300',
+                    text: `[현장] ${team} ${name}(${gameState.age}세), ${gameState.year}시즌 더 높은 곳을 향해 굵은 땀방울!`
+                });
+            }
+            return headlines;
+        }
+
+        function updateSportsNewsTicker() {
+            const tagEl = document.getElementById('ui-news-tag');
+            const textEl = document.getElementById('ui-news-headline');
+            if (!tagEl || !textEl || !gameState) return;
+            const list = buildDynamicSportsHeadlines();
+            const item = list[newsHeadlineIndex % list.length];
+            tagEl.textContent = item.tag;
+            tagEl.className = `shrink-0 px-2 py-0.5 rounded border text-[10px] font-black tracking-wider ${item.cls}`;
+            textEl.textContent = item.text;
+        }
+
+        function rotateSportsHeadline() {
+            newsHeadlineIndex += 1;
+            updateSportsNewsTicker();
         }
 
         function renderBadgesPanel() {
@@ -3193,7 +3599,7 @@
                 } else {
                     combinedBanner.innerHTML = twoWayDualSummaryHtml + `
                         <div class="font-bold text-slate-200"><span class="text-emerald-400">🇰🇷 KBO 통산 누적:</span> ${tot.g}경기 · 타율 <span class="text-emerald-400">${tot.avg}</span> · ${tot.h}안타 · <span class="text-amber-300">${tot.hr}홈런</span> · ${tot.rbi}타점 · OPS ${tot.ops}</div>
-                        <div class="text-[11px] text-sky-400">※ 프로 7시즌 이상 활약 시 🇺🇸 MLB 포스팅 진출 해금</div>
+                        <div class="text-[11px] text-sky-400">※ 프로 ${getRequiredPostingSeasons()}시즌 이상 활약 시 🇺🇸 MLB 포스팅 진출 해금${(gameState.postingSeasonReduction || 0) > 0 ? ` (국제대회 우승 단축 -${gameState.postingSeasonReduction}시즌 적용)` : ''}</div>
                     `;
                 }
 
@@ -3351,7 +3757,7 @@
                 } else {
                     combinedBanner.innerHTML = twoWayPitDualHtml + `
                         <div class="font-bold text-slate-200"><span class="text-sky-400">🇰🇷 KBO 통산 누적:</span> ${tot.wins}승 ${tot.losses}패 · ERA <span class="text-sky-400">${tot.era}</span> · ${tot.so}탈삼진 · WHIP ${tot.whip}</div>
-                        <div class="text-[11px] text-sky-400">※ 프로 7시즌 이상 활약 시 🇺🇸 MLB 포스팅 진출 해금</div>
+                        <div class="text-[11px] text-sky-400">※ 프로 ${getRequiredPostingSeasons()}시즌 이상 활약 시 🇺🇸 MLB 포스팅 진출 해금${(gameState.postingSeasonReduction || 0) > 0 ? ` (국제대회 우승 단축 -${gameState.postingSeasonReduction}시즌 적용)` : ''}</div>
                     `;
                 }
 
@@ -3870,7 +4276,43 @@
                 }
             }
 
+            ensureSignatureState(gameState);
+            const fs = gameState.formState;
+            let formEventNotice = '';
+
+            // 현재 적용 중인 슬럼프 / ZONE 각성 보정 및 잔여 주차 차감
             let tempMod = postCondEff.statMod;
+            if (fs.status === 'zone') {
+                tempMod += 4.5;
+                fs.weeksLeft = Math.max(0, (fs.weeksLeft || 0) - actualWeeks);
+                if (fs.weeksLeft === 0) {
+                    fs.status = 'normal';
+                    formEventNotice = '<br>✨ <strong>ZONE 각성 모드 종료!</strong> 절정의 감각을 발휘한 한 달이었습니다.';
+                }
+            } else if (fs.status === 'slump') {
+                tempMod -= 3.0;
+                // 휴식·멘탈·선구안·제구 훈련 시 슬럼프 탈출 가속
+                const recoveryBoost = (train === 'rest' || train === 'eye' || train === 'mental' || train === 'stamina_care') ? 1 : 0;
+                fs.weeksLeft = Math.max(0, (fs.weeksLeft || 0) - actualWeeks - recoveryBoost);
+                if (fs.weeksLeft === 0) {
+                    fs.status = 'zone';
+                    fs.weeksLeft = 4;
+                    Object.keys(s).forEach(k => {
+                        s[k] = round1(clamp((s[k] || 50) + 0.7, 30, 99));
+                    });
+                    formEventNotice = '<br>🔥 <strong>[슬럼프 돌파 & ZONE 각성 발동!]</strong> 지독한 부진을 딛고 깨달음을 얻었습니다! 전 능력치 영구 <strong>+0.7</strong> 상승 & 향후 4주간 <strong>전 능력치 +4.5</strong> 폭등!';
+                }
+            } else {
+                // 평상시 피로 누적 또는 불운으로 슬럼프 진입 판정
+                const slumpRisk = (gameState.stamina < 45 ? 0.08 : 0.025) * weekRatio;
+                if (Math.random() < slumpRisk) {
+                    fs.status = 'slump';
+                    fs.weeksLeft = 3;
+                    tempMod -= 3.0;
+                    formEventNotice = '<br>😓 <strong>[슬럼프 찾아옴]</strong> 타격/투구 밸런스가 흔들립니다 (당분간 능력치 -3.0 · 휴식/멘탈 훈련으로 조기 탈출 후 각성 가능!)';
+                }
+            }
+
             if (league === 'MLB' && gameState.mlbAdaptationHalves > 0) {
                 tempMod -= (gameState.mlbAdaptationHalves >= 2 ? 7 : 3);
                 if (reachedAllStarBreak && gameState.mlbAdaptationHalves >= 2) {
@@ -3884,6 +4326,14 @@
             }
             if (traitId === 'big_game') {
                 tempMod += 3;
+            }
+
+            // 시그니처 주무기 숙련도 성장
+            const prevSigLv = getSignatureMasteryLevel(gameState.signatureExp || 0);
+            gameState.signatureExp = (gameState.signatureExp || 0) + (actualWeeks * 0.45);
+            const newSigLv = getSignatureMasteryLevel(gameState.signatureExp);
+            if (newSigLv > prevSigLv) {
+                formEventNotice += `<br>⭐ <strong>시그니처 무기 숙련도 Lv.${newSigLv} 달성!</strong> 고유 특화 보너스가 한층 강화되었습니다.`;
             }
 
             let periodSummaryText = '';
@@ -3974,29 +4424,37 @@
                 const rookiePlayCap = avgBatSkill < 55 ? 0.76 : avgBatSkill < 68 ? 0.90 : 1.0;
                 const g = Math.max(1, Math.round(cfg.halfGames * weekRatio * playRatio * rookiePlayCap));
                 const pa = Math.max(g * 2, Math.round(g * (3.55 + (effCon + effEye) / 310)));
-                const bbBonus = getBadgeLevel('obp_machine') * 0.014;
+                const sigLv = getSignatureMasteryLevel(gameState.signatureExp || 0);
+                const bStyle = gameState.batStyle || 'spray';
+                const styleBbBonus = bStyle === 'obp_eye' ? (0.012 * sigLv) : 0;
+                const styleAvgBonus = bStyle === 'spray' ? (0.009 * sigLv) : 0;
+                const styleHrMult = bStyle === 'pull_power' ? (1 + 0.11 * sigLv) : 1.0;
+                const styleSbMult = bStyle === 'five_tool' ? (1 + 0.14 * sigLv) : 1.0;
+                const styleSoMult = bStyle === 'spray' ? Math.max(0.72, 1 - 0.08 * sigLv) : 1.0;
+
+                const bbBonus = getBadgeLevel('obp_machine') * 0.014 + styleBbBonus;
                 const bbRate = 0.032 + Math.max(0, effEye - 30) * 0.00145 + bbBonus;
                 const bb = Math.round(pa * bbRate * (0.85 + Math.random() * 0.3));
                 const hbp = Math.round(pa * 0.011 * (0.6 + Math.random() * 0.8));
                 const sf = Math.round(pa * 0.012 * (0.6 + Math.random() * 0.8));
                 const ab = Math.max(g, pa - bb - hbp - sf);
 
-                const badgeHitBonus = (getBadgeLevel('clutch') * 0.005) + (getBadgeLevel('badball') * 0.006);
+                const badgeHitBonus = (getBadgeLevel('clutch') * 0.005) + (getBadgeLevel('badball') * 0.006) + styleAvgBonus;
                 const avgProb = clamp(0.120 + cfg.avgModifier + (effCon * 0.0023) + badgeHitBonus + (Math.random() * 0.044 - 0.022), 0.120, 0.420);
                 const hits = Math.round(ab * avgProb);
 
-                const hrMult = 1 + getBadgeLevel('slugger') * 0.10;
+                const hrMult = (1 + getBadgeLevel('slugger') * 0.10) * styleHrMult;
                 const hrRate = Math.pow(Math.max(0, effPwr - 20) / 80, 2.35) * (league === 'MLB' ? 0.082 : 0.076) * hrMult;
                 const hr = Math.min(hits, Math.round(ab * hrRate * (0.7 + Math.random() * 0.6)));
                 const remainingHits = Math.max(0, hits - hr);
-                const doubles = Math.min(remainingHits, Math.round(remainingHits * (0.12 + (effPwr / 100) * 0.10)));
+                const doubles = Math.min(remainingHits, Math.round(remainingHits * (0.12 + (effPwr / 100) * 0.10 + (bStyle === 'five_tool' ? 0.02 * sigLv : 0))));
                 const triples = Math.min(Math.max(0, remainingHits - doubles), Math.round(remainingHits * (effSpd / 100) * 0.035));
                 const singles = Math.max(0, remainingHits - doubles - triples);
 
                 const clutchRbiMult = 1 + getBadgeLevel('clutch') * 0.07;
                 const rbi = Math.round((hr * 2.45 + doubles * 0.62 + singles * 0.22) * clutchRbiMult + randInt(0, Math.ceil(4 * weekRatio)));
                 const runs = Math.round(hr * 1.35 + (hits + bb) * 0.25 + randInt(0, Math.ceil(4 * weekRatio)));
-                const sb = Math.round(Math.pow(Math.max(0, effSpd - 25) / 75, 2.1) * (g * 0.28) * (0.7 + Math.random() * 0.6));
+                const sb = Math.round(Math.pow(Math.max(0, effSpd - 25) / 75, 2.1) * (g * 0.28) * styleSbMult * (0.7 + Math.random() * 0.6));
                 const cs = Math.round(sb * clamp(0.34 - (effSpd / 100) * 0.16, 0.08, 0.36));
                 const soRate = clamp((0.32 - (effCon / 100) * 0.17 + (effPwr / 100) * 0.045 - getBadgeLevel('badball') * 0.018) * cfg.kRateMult, 0.07, 0.39);
                 const so = Math.round(ab * soRate);
@@ -4017,13 +4475,20 @@
                 const effBrk = clamp(s.breaking + tempMod, 25, 105);
                 const effStm = clamp(s.stamina + tempMod, 25, 105);
 
+                const sigLv = getSignatureMasteryLevel(gameState.signatureExp || 0);
+                const pWep = gameState.pitchWeapon || 'heater';
+                const wepSkillBonus = (pWep === 'sweeper' || pWep === 'splitter') ? (1.4 * sigLv) : (0.7 * sigLv);
+                const wepIpBonus = pWep === 'changeup' ? (0.22 * sigLv) : 0;
+                const wepK9Bonus = pWep === 'heater' ? (0.65 * sigLv) : (pWep === 'sweeper' ? (0.45 * sigLv) : 0);
+
                 const pitchSkill = (effVel * 0.32 + effCtl * 0.36 + effBrk * 0.32)
                     + (getBadgeLevel('crisis_mgr') * 2.0)
-                    + (getBadgeLevel('velo_rev') * 2.0);
+                    + (getBadgeLevel('velo_rev') * 2.0)
+                    + wepSkillBonus;
                 const rookieStartCap = pitchSkill < 56 ? 0.78 : pitchSkill < 68 ? 0.92 : 1.0;
                 const rawStarts = cfg.halfStarts * weekRatio * playRatio * rookieStartCap;
                 const g = Math.max(1, Math.floor(rawStarts) + (Math.random() < (rawStarts - Math.floor(rawStarts)) ? 1 : 0));
-                const ipPerGame = 4.3 + (effStm / 100) * 2.3 + (getBadgeLevel('inning_eater') * 0.25);
+                const ipPerGame = 4.3 + (effStm / 100) * 2.3 + (getBadgeLevel('inning_eater') * 0.25) + wepIpBonus;
                 const ip = Math.round(g * ipPerGame * 10) / 10;
 
                 const era = clamp((cfg.eraBase + 1.55) - (pitchSkill * 0.062) + (Math.random() * 0.96 - 0.48), 1.20, 8.20);
@@ -4033,7 +4498,7 @@
                 const wins = Math.min(g, Math.round(g * winProb * (0.75 + Math.random() * 0.5)));
                 const losses = Math.max(0, Math.min(g - wins, Math.round(g * (1 - winProb) * 0.55)));
 
-                const k9 = 4.5 + ((effVel + effBrk) / 200) * 6.5 + (getBadgeLevel('dr_k') * 0.75) + (Math.random() * 1.1 - 0.55);
+                const k9 = 4.5 + ((effVel + effBrk) / 200) * 6.5 + (getBadgeLevel('dr_k') * 0.75) + wepK9Bonus + (Math.random() * 1.1 - 0.55);
                 const so = Math.round((k9 * ip) / 9);
                 const bb9 = clamp(5.2 - (effCtl / 100) * 3.5 + (Math.random() * 0.8 - 0.4), 1.0, 6.0);
                 const bb = Math.max(0, Math.round((bb9 * ip) / 9));
@@ -4063,6 +4528,7 @@
             }
 
             simulateAILeagueWeeks(actualWeeks);
+            checkAndAwardCareerMilestones();
 
             // 전반기 종료(12주차 완료) 시 올스타 선정 판정
             let allStarBannerHtml = '';
@@ -4080,29 +4546,42 @@
 
             addLog(
                 `⚾ ${gameState.year}시즌 ${periodLabel} 리포트`,
-                `기록: ${periodSummaryText}${eventMsg ? '<br>' + eventMsg : ''}${allStarBannerHtml}`,
-                allStarBannerHtml ? 'award' : (isInjured ? 'injury' : 'normal')
+                `기록: ${periodSummaryText}${eventMsg ? '<br>' + eventMsg : ''}${formEventNotice}${allStarBannerHtml}`,
+                (allStarBannerHtml || formEventNotice.includes('ZONE')) ? 'award' : (isInjured ? 'injury' : 'normal')
             );
+
+            const finalizeNonSeasonEnd = () => {
+                gameState.week = endWeek + 1;
+                gameState.half = gameState.week <= 12 ? 1 : 2;
+                if (reachedAllStarBreak) {
+                    if (allStarBannerHtml) {
+                        showToast(`🌟 축하합니다! ${gameState.year} ${league} 올스타에 선정되었습니다!`, 'success');
+                    } else {
+                        showToast(`${gameState.year}년 전반기(12주)가 종료되었습니다! 후반기를 시작합니다.`, 'info');
+                    }
+                } else if (actualWeeks === 1) {
+                    showToast(`${startWeek}주차 경기 완료! (${periodSummaryText})`, 'info');
+                } else {
+                    showToast(`${periodLabel} 진행 완료!`, 'info');
+                }
+                saveGame();
+                updateDashboardUI();
+            };
 
             const continueAfterStep = () => {
                 if (reachedSeasonEnd) {
                     processEndOfSeason();
-                } else {
-                    gameState.week = endWeek + 1;
-                    gameState.half = gameState.week <= 12 ? 1 : 2;
-                    if (reachedAllStarBreak) {
-                        if (allStarBannerHtml) {
-                            showToast(`🌟 축하합니다! ${gameState.year} ${league} 올스타에 선정되었습니다!`, 'success');
-                        } else {
-                            showToast(`${gameState.year}년 전반기(12주)가 종료되었습니다! 후반기를 시작합니다.`, 'info');
-                        }
-                    } else if (actualWeeks === 1) {
-                        showToast(`${startWeek}주차 경기 완료! (${periodSummaryText})`, 'info');
+                } else if (reachedAllStarBreak) {
+                    const intlEval = evaluateInternationalTournamentCallUp();
+                    if (intlEval.eligible) {
+                        openInternationalTournamentModal(intlEval, () => {
+                            finalizeNonSeasonEnd();
+                        });
                     } else {
-                        showToast(`${periodLabel} 진행 완료!`, 'info');
+                        finalizeNonSeasonEnd();
                     }
-                    saveGame();
-                    updateDashboardUI();
+                } else {
+                    finalizeNonSeasonEnd();
                 }
             };
 
@@ -4406,6 +4885,354 @@
         }
 
         // ==========================================
+        // 10-C. 🇰🇷 국제대회 (WBC · 아시안게임 · 프리미어12) 차출 시스템
+        // ==========================================
+        const INTERNATIONAL_TOURNAMENTS = [
+            {
+                id: 'AG',
+                shortName: '아시안게임',
+                fullName: '아시안게임 야구 국가대표',
+                champTitle: '아시안게임 야구 금메달 🥇',
+                cycleYears: [2026, 2030, 2034, 2038, 2042, 2046],
+                maxAge: 25,
+                staminaCost: 8,
+                desc: '25세 이하 차세대 주축 대표팀! 금메달 획득 시 포스팅 단축 혜택과 영예가 주어집니다.'
+            },
+            {
+                id: 'P12',
+                shortName: '프리미어12',
+                fullName: 'WBSC 프리미어12 국가대표',
+                champTitle: 'WBSC 프리미어12 우승 🏆',
+                cycleYears: [2027, 2031, 2035, 2039, 2043, 2047],
+                maxAge: null,
+                staminaCost: 9,
+                desc: '세계 야구 랭킹 상위 12개국이 격돌하는 국제 메이저 대회!'
+            },
+            {
+                id: 'WBC',
+                shortName: 'WBC',
+                fullName: '월드 베이스볼 클래식 (WBC)',
+                champTitle: 'WBC 세계 제패 우승 🏆',
+                cycleYears: [2026, 2029, 2033, 2037, 2041, 2045],
+                maxAge: null,
+                staminaCost: 11,
+                desc: '전 세계 현역 빅리거와 최정예 스타들이 총출동하는 야구 월드컵!'
+            }
+        ];
+
+        let pendingIntlCallback = null;
+        let currentIntlContext = null;
+
+        function evaluateInternationalTournamentCallUp() {
+            if (!gameState || gameState.isRetired) return { eligible: false };
+            const yr = gameState.year;
+            const ovr = getPlayerOverall();
+            const isMlb = (gameState.league || 'KBO') === 'MLB';
+            const rankings = getLeagueRankings();
+            const cats = rankings ? rankings.categories : null;
+
+            // 1) 25세 이하 아시안게임 개최 연도: 스탯과 무관하게 88% 확률로 우선 발탁
+            const agTourney = INTERNATIONAL_TOURNAMENTS.find(t => t.id === 'AG' && t.cycleYears.includes(yr));
+            if (agTourney && gameState.age <= 25) {
+                if (Math.random() < 0.88) {
+                    const topRank = [];
+                    if (cats) {
+                        if (cats.avg && cats.avg.rank <= 10) topRank.push(`타율 ${cats.avg.rank}위`);
+                        if (cats.hr && cats.hr.rank <= 10) topRank.push(`홈런 ${cats.hr.rank}위`);
+                        if (cats.era && cats.era.rank <= 10) topRank.push(`ERA ${cats.era.rank}위`);
+                        if (cats.wins && cats.wins.rank <= 10) topRank.push(`다승 ${cats.wins.rank}위`);
+                    }
+                    const reasonText = topRank.length > 0
+                        ? `25세 이하 차세대 유망주 발탁 (${topRank.slice(0, 2).join(', ')})`
+                        : `25세 이하(${gameState.age}세) 유망주·성장 가능성 우선 발탁`;
+                    return { eligible: true, tournament: agTourney, reasons: [reasonText] };
+                }
+                return { eligible: false };
+            }
+
+            // 2) 프리미어12 또는 WBC 개최 연도 탐색 (연도가 겹칠 경우 커리어·OVR에 맞춰 대회 배정)
+            const candidateTourneys = INTERNATIONAL_TOURNAMENTS.filter(t => t.id !== 'AG' && t.cycleYears.includes(yr));
+            if (candidateTourneys.length === 0) return { eligible: false };
+
+            let tourney = candidateTourneys[0];
+            if (candidateTourneys.length > 1) {
+                const wbc = candidateTourneys.find(t => t.id === 'WBC');
+                const p12 = candidateTourneys.find(t => t.id === 'P12');
+                if (wbc && (isMlb || ovr >= 73 || (gameState.careerHistory || []).length >= 3)) {
+                    tourney = wbc;
+                } else if (p12) {
+                    tourney = p12;
+                }
+            }
+
+            if (!cats) return { eligible: false };
+
+            const topReasons = [];
+            const maxRankCutoff = tourney.id === 'WBC' ? 8 : 10;
+            const checkCat = (catObj, label) => {
+                if (catObj && catObj.rank <= maxRankCutoff) {
+                    topReasons.push(`${label} 리그 ${catObj.rank}위`);
+                }
+            };
+
+            let statQualified = false;
+            if (gameState.position === 'twoway') {
+                const bm = calcBatterMetrics(gameState.currentSeason.batting);
+                const pm = calcPitcherMetrics(gameState.currentSeason.pitching);
+                if (bm.pa >= 70 && (bm.avgNum >= 0.265 || bm.hr >= 5 || bm.opsNum >= 0.770)) {
+                    topReasons.push(`타격 OPS ${bm.ops} (${bm.hr}HR)`);
+                    statQualified = true;
+                }
+                if (pm.ip >= 25 && (pm.eraNum <= 3.95 || pm.wins >= 3 || pm.so >= 30)) {
+                    topReasons.push(`투구 ERA ${pm.era} (${pm.wins}승)`);
+                    statQualified = true;
+                }
+            } else if (gameState.position === 'batter') {
+                const m = calcBatterMetrics(gameState.currentSeason);
+                if (m.pa >= 80) {
+                    checkCat(cats.avg, '타율');
+                    checkCat(cats.hr, '홈런');
+                    checkCat(cats.rbi, '타점');
+                    checkCat(cats.ops, 'OPS');
+                    checkCat(cats.wrcPlus, 'wRC+');
+                    checkCat(cats.sb, '도루');
+                    checkCat(cats.war, 'WAR');
+                    if (topReasons.length > 0 || m.opsNum >= 0.800 || m.hr >= 9) statQualified = true;
+                }
+            } else {
+                const m = calcPitcherMetrics(gameState.currentSeason);
+                if (m.ip >= 28) {
+                    checkCat(cats.era, '평균자책점');
+                    checkCat(cats.wins, '다승');
+                    checkCat(cats.so, '탈삼진');
+                    checkCat(cats.whip, 'WHIP');
+                    checkCat(cats.war, 'WAR');
+                    if (topReasons.length > 0 || (m.eraNum > 0 && m.eraNum <= 3.85) || m.wins >= 4) statQualified = true;
+                }
+            }
+
+            const minOvrReq = tourney.id === 'WBC' ? (isMlb ? 74 : 70) : 65;
+            if (!statQualified || ovr < minOvrReq) return { eligible: false };
+
+            if (topReasons.length === 0) {
+                topReasons.push(`전반기 주전급 활약 · OVR ${ovr}`);
+            }
+
+            return {
+                eligible: true,
+                tournament: tourney,
+                reasons: topReasons.slice(0, 3)
+            };
+        }
+
+        function openInternationalTournamentModal(evalInfo, onDone) {
+            pendingIntlCallback = onDone;
+            currentIntlContext = evalInfo;
+            const t = evalInfo.tournament;
+            const isKbo = (gameState.league || 'KBO') === 'KBO';
+            const canReducePosting = isKbo && (gameState.postingSeasonReduction || 0) < 2;
+
+            document.getElementById('intl-modal-badge').textContent = `🇰🇷 ${gameState.year} ${t.shortName} 국가대표 차출`;
+            document.getElementById('intl-modal-title').textContent = `${gameState.year} ${t.fullName} 최종 엔트리 발탁!`;
+            document.getElementById('intl-modal-subtitle').textContent = `전반기 부문별 상위권 활약 (${evalInfo.reasons.join(' · ')})`;
+
+            const isBat = gameState.position === 'batter' || gameState.position === 'twoway';
+            const choices = isBat
+                ? [
+                    {
+                        id: 'bat_hero',
+                        title: '🔥 결승전 9회말 2사 만루 — 중심타선 정면승부!',
+                        sub: '컨택·파워 능력치 기반 승부 (우승 확률 대폭 ↑ · MVP 도전)',
+                        mode: 'aggressive'
+                    },
+                    {
+                        id: 'bat_team',
+                        title: '🛡️ 출루·작전 수행 — 팀 배팅에 헌신한다',
+                        sub: '선구안·주루 능력치 기반 안정적 기여 (부상·피로 최소화)',
+                        mode: 'steady'
+                    }
+                ]
+                : [
+                    {
+                        id: 'pit_ace',
+                        title: '🔥 결승전 승부처 에이스 등판 — 전력투구!',
+                        sub: '구속·제구·변화구 기반 승부 (우승 확률 대폭 ↑ · 대회 MVP 도전)',
+                        mode: 'aggressive'
+                    },
+                    {
+                        id: 'pit_inning',
+                        title: '🧊 위기관리 셋업·불펜 필승조로 헌신한다',
+                        sub: '제구·스태미나 기반 안정적 계투 (체력 소모 완화)',
+                        mode: 'steady'
+                    }
+                ];
+
+            window._intlChoices = choices;
+
+            document.getElementById('intl-modal-body').innerHTML = `
+                <div class="bg-slate-950/90 border border-sky-500/35 rounded-xl p-4 space-y-2">
+                    <div class="flex items-center gap-3">
+                        <div class="w-14 h-14 rounded-xl overflow-hidden border border-sky-400/50 shrink-0">
+                            ${generateCharacterSVG(gameState.appearance, gameState.position, gameState.team)}
+                        </div>
+                        <div>
+                            <div class="font-black text-white text-sm">${gameState.name} (${gameState.age}세 · ${gameState.team})</div>
+                            <div class="text-xs text-sky-300 font-bold mt-0.5">발탁 사유: ${evalInfo.reasons.join(', ')}</div>
+                            <p class="text-[11px] text-slate-300 mt-1">${t.desc}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-amber-500/10 border border-amber-400/40 rounded-xl p-3 text-xs text-amber-200 space-y-1">
+                    <div class="font-black text-amber-300">🏆 국제대회 우승 시 특별 혜택</div>
+                    <div>• 커리어 엔딩 크레딧에 <strong>${t.champTitle}</strong> 영구 등재 &amp; 명예의 전당 가산점</div>
+                    ${canReducePosting ? '<div>• 🇺🇸 <strong>MLB 포스팅 진출 자격 연한 1시즌 단축!</strong> (현재 필요 ' + getRequiredPostingSeasons() + '시즌 → ' + Math.max(5, getRequiredPostingSeasons() - 1) + '시즌)</div>' : ''}
+                    <div>• 팬 인기도 대폭 상승 및 주력 능력치 각성 보너스</div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="text-xs font-bold text-slate-400">올스타 브레이크 기간 국가대표 합류 방식을 선택하세요:</div>
+                    ${choices.map((c, idx) => `
+                        <button type="button" onclick="resolveInternationalTournament(${idx})"
+                            class="w-full p-3.5 rounded-xl bg-slate-950 hover:bg-sky-500/15 border border-sky-500/40 hover:border-sky-400 text-left transition">
+                            <div class="font-black text-white text-xs sm:text-sm">🇰🇷 ${c.title}</div>
+                            <div class="text-[11px] text-sky-300 mt-0.5">${c.sub}</div>
+                        </button>
+                    `).join('')}
+                    <button type="button" onclick="declineInternationalTournament()"
+                        class="w-full p-3 rounded-xl bg-slate-950/60 hover:bg-slate-800 border border-slate-700 text-left transition">
+                        <div class="font-bold text-slate-300 text-xs">🛌 컨디션 관리를 위해 대표팀 차출을 정중히 고사한다</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">후반기 리그 레이스를 위해 체력 +8 회복 (팬 인기도 -3)</div>
+                    </button>
+                </div>
+            `;
+
+            document.getElementById('modal-intl-tournament').classList.remove('hidden');
+        }
+
+        function declineInternationalTournament() {
+            const t = currentIntlContext ? currentIntlContext.tournament : { shortName: '국제대회' };
+            gameState.stamina = clamp(gameState.stamina + 8, 10, 100);
+            gameState.popularity = clamp((gameState.popularity || 25) - 3, 0, 100);
+            addLog(
+                `🇰🇷 ${gameState.year} ${t.shortName} 대표팀 차출 고사`,
+                `후반기 소속팀 순위 싸움과 컨디션 관리를 위해 대표팀 합류를 정중히 고사했습니다. (체력 +8 회복)`,
+                'normal'
+            );
+            document.getElementById('modal-intl-tournament').classList.add('hidden');
+            if (pendingIntlCallback) {
+                const cb = pendingIntlCallback;
+                pendingIntlCallback = null;
+                cb();
+            }
+        }
+
+        function resolveInternationalTournament(choiceIdx) {
+            if (!gameState || !currentIntlContext) return;
+            const t = currentIntlContext.tournament;
+            const choice = (window._intlChoices || [])[choiceIdx] || { mode: 'aggressive' };
+            const ovr = getPlayerOverall();
+            const isAggressive = choice.mode === 'aggressive';
+
+            // 대회 난이도별 우승 확률 계산 (WBC는 강호 다수라 다소 어렵고, 아시안게임은 높음)
+            const baseWinProb = t.id === 'AG' ? 0.56 : t.id === 'P12' ? 0.42 : 0.34;
+            const skillBonus = clamp((ovr - 68) * 0.011, 0, 0.24);
+            const modeBonus = isAggressive ? 0.07 : 0.02;
+            const winProb = clamp(baseWinProb + skillBonus + modeBonus, 0.20, 0.85);
+
+            const wonGold = Math.random() < winProb;
+            const gotMedal = wonGold || Math.random() < 0.55;
+            const wonMvp = wonGold && isAggressive && Math.random() < 0.38;
+
+            const drain = isAggressive ? t.staminaCost : Math.max(4, t.staminaCost - 3);
+            gameState.stamina = clamp(gameState.stamina - drain, 15, 100);
+
+            const beforeStats = cloneStats(gameState.stats);
+            const s = gameState.stats;
+            const primaryKey = gameState.position === 'pitcher' ? 'velocity' : 'contact';
+            const subKey = gameState.position === 'pitcher' ? 'control' : 'power';
+
+            let resultTitle = '';
+            let resultBody = '';
+            let rewardLines = [];
+
+            if (wonGold) {
+                gameState.awards.push(`${gameState.year} ${t.champTitle}`);
+                if (wonMvp) {
+                    gameState.awards.push(`${gameState.year} ${t.shortName} 대회 MVP 👑`);
+                    rewardLines.push(`👑 <strong>${t.shortName} 대회 MVP</strong> 동시 석권!`);
+                }
+                gameState.popularity = clamp((gameState.popularity || 25) + 18, 0, 100);
+                s[primaryKey] = round1(clamp((s[primaryKey] || 50) + (isAggressive ? 1.2 : 0.8), 30, 99));
+                s[subKey] = round1(clamp((s[subKey] || 50) + 0.7, 30, 99));
+
+                // KBO 소속일 경우 MLB 포스팅 자격 연한 1시즌 단축 혜택 (최소 5시즌까지 단축 가능)
+                if ((gameState.league || 'KBO') === 'KBO' && (gameState.postingSeasonReduction || 0) < 2) {
+                    gameState.postingSeasonReduction = (gameState.postingSeasonReduction || 0) + 1;
+                    const newReq = getRequiredPostingSeasons();
+                    rewardLines.push(`🇺🇸 <strong>특별 병역·국위선양 특례: MLB 포스팅 자격 1시즌 단축!</strong> (필요 연한: <strong>${newReq}시즌</strong>)`);
+                }
+
+                resultTitle = `🎊🇰🇷 [${t.shortName} 우승!] 대한민국 정상 등극!`;
+                resultBody = `${gameState.name} 선수가 결승전 결정적 활약을 펼치며 <strong>${t.champTitle}</strong>의 주역이 되었습니다!`;
+            } else if (gotMedal) {
+                const medalName = t.id === 'AG' ? '아시안게임 은메달 🥈' : `${t.shortName} 4강 진출`;
+                gameState.awards.push(`${gameState.year} ${medalName}`);
+                gameState.popularity = clamp((gameState.popularity || 25) + 8, 0, 100);
+                s[primaryKey] = round1(clamp((s[primaryKey] || 50) + 0.6, 30, 99));
+                resultTitle = `🥈🇰🇷 [${t.shortName} 준우승/4강] 투혼의 국제대회 마감`;
+                resultBody = `아쉽게 결승 문턱에서 멈췄지만 세계 무대에서 값진 경험을 쌓았습니다! (${medalName})`;
+            } else {
+                gameState.popularity = clamp((gameState.popularity || 25) + 3, 0, 100);
+                s[primaryKey] = round1(clamp((s[primaryKey] || 50) + 0.4, 30, 99));
+                resultTitle = `🇰🇷 [${t.shortName} 조별리그 마감] 값진 국제무대 경험`;
+                resultBody = `강호들과의 맞대결 속에서 큰 무대 경험을 쌓고 소속팀으로 복귀했습니다.`;
+            }
+
+            const diffMap = recordStatDeltas(beforeStats, { deferToModalClose: true });
+            const deltaText = formatDeltaSummary(diffMap);
+            if (deltaText) rewardLines.push(`📈 국제대회 각성 성장: <strong class="text-emerald-400">${deltaText}</strong>`);
+
+            addLog(
+                resultTitle,
+                `${resultBody}${rewardLines.length > 0 ? '<br>' + rewardLines.join('<br>') : ''}`,
+                wonGold ? 'award' : 'highlight'
+            );
+
+            // 결과 화면을 모달 안에 한 번 보여준 뒤 닫기
+            document.getElementById('intl-modal-body').innerHTML = `
+                <div class="text-center py-3 space-y-3">
+                    <div class="text-5xl">${wonGold ? '🏆🇰🇷' : gotMedal ? '🥈🇰🇷' : '⚾🇰🇷'}</div>
+                    <h4 class="text-xl font-black text-white">${resultTitle}</h4>
+                    <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${resultBody}</p>
+                    <div class="bg-slate-950/90 border border-sky-500/30 rounded-xl p-3.5 text-left text-xs text-slate-200 space-y-1.5">
+                        ${rewardLines.length > 0 ? rewardLines.map(l => `<div>• ${l}</div>`).join('') : '<div>• 팬 인기도 상승 및 국제무대 경험치 획득</div>'}
+                        <div>• 대회 피로도 반영: 현재 체력 <strong>${gameState.stamina}%</strong></div>
+                    </div>
+                    <button type="button" onclick="closeInternationalTournamentModal()"
+                        class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-400 to-emerald-400 hover:from-sky-300 hover:to-emerald-300 text-slate-950 font-black text-sm transition shadow-lg">
+                        소속팀 복귀 &amp; 후반기 레이스 시작!
+                    </button>
+                </div>
+            `;
+
+            if (wonGold) {
+                playChampionshipFanfareSound();
+                trackGameEvent('intl_tournament_win', { tournament: t.id, year: gameState.year });
+            }
+        }
+
+        function closeInternationalTournamentModal() {
+            document.getElementById('modal-intl-tournament').classList.add('hidden');
+            flushPendingModalStatDeltas();
+            if (pendingIntlCallback) {
+                const cb = pendingIntlCallback;
+                pendingIntlCallback = null;
+                cb();
+            }
+        }
+
+        // ==========================================
         // 11. 시즌 종료 결산 (배지 해금, 타이틀, FA/MLB 시장, 은퇴 판정)
         // ==========================================
         function evaluateAndUnlockBadges(seasonMetrics) {
@@ -4620,133 +5447,148 @@
             const completedSeasons = gameState.careerHistory.length;
             const lastSeasonRec = gameState.careerHistory[completedSeasons - 1];
 
-            // 🏆 KBO 한국시리즈 / MLB 월드시리즈 리그 우승 판정
-            const mvpBoost = seasonAwards.some(a => a.includes('MVP') || a.includes('사이영상')) ? 0.06 : 0;
-            const perfChampBonus = clamp((perfScore - 75) * 0.0022, 0, 0.19);
-            const champProb = clamp(0.09 + perfChampBonus + mvpBoost, 0.05, 0.34);
-            const wonChampionship = Math.random() < champProb;
-
-            if (wonChampionship) {
-                const champTitle = league === 'MLB'
-                    ? `${gameState.year} MLB 월드시리즈 우승 🏆`
-                    : `${gameState.year} KBO 한국시리즈 우승 🏆`;
-                seasonAwards.unshift(champTitle);
-                if (lastSeasonRec) lastSeasonRec.isChampion = true;
-                gameState.popularity = clamp((gameState.popularity || 25) + 12, 0, 100);
-                gameState.managerTrust = clamp((gameState.managerTrust || 55) + 10, 0, 100);
-                addLog(
-                    `🎉🏆 [${league === 'MLB' ? '월드시리즈 우승!' : '한국시리즈 통합 우승!'}] ${gameState.team} 정상 등극!`,
-                    `${gameState.name} 선수가 ${gameState.year}시즌 ${gameState.team}의 역사적인 ${league === 'MLB' ? '월드시리즈 우승 반지' : 'KBO 한국시리즈 우승 트로피'}를 들어 올렸습니다!`,
-                    'award'
-                );
-            }
-
-            seasonAwards.forEach(a => gameState.awards.push(a));
-
-            const isEligibleFA = (completedSeasons === 8 || (completedSeasons > 8 && (completedSeasons - 8) % 4 === 0)) && gameState.age < 40;
-            const pendingTransfer = gameState.pendingMlbTransfer;
-
-            let nextAge = gameState.age + 1;
-            const willRetire = nextAge >= 41 || (nextAge >= 38 && perfScore < 45);
-
-            // 연봉 협상 미리 계산 (예정된 MLB 이적 / FA / 은퇴 분기)
-            let salarySummaryText = '';
-            let afterRecapAction = null;
-            let nextBtnText = `${gameState.year + 1}시즌 개막 준비하기`;
-
-            if (willRetire) {
-                salarySummaryText = '현역 은퇴 심사 대상';
-                nextBtnText = '현역 은퇴식 & 명예의 전당 투표 진행';
-                gameState.pendingMlbTransfer = null;
-                afterRecapAction = () => {
-                    gameState.age = nextAge;
-                    gameState.year += 1;
-                    gameState.half = 1;
-                    gameState.currentSeason = createEmptySeasonRecord(gameState.position, league);
-                    retirePlayer(nextAge >= 41 ? '41세 최고령 현역 마감 (전설의 은퇴)' : '노쇠화로 인한 명예로운 현역 은퇴');
-                };
-            } else if (pendingTransfer) {
-                const totalStr = pendingTransfer.totalValueUsd ? formatUsdWithKrw(pendingTransfer.totalValueUsd) : formatMoney(pendingTransfer.totalValue);
-                salarySummaryText = `🇺🇸 MLB 포스팅 이적 확정: ${pendingTransfer.team} (${pendingTransfer.years}년 총액 ${totalStr})`;
-                nextBtnText = `🇺🇸 ${pendingTransfer.team} 입단 & 다음 시즌 개막 준비`;
-                afterRecapAction = () => {
-                    applyMlbTransferOffer(pendingTransfer, true);
-                };
-            } else if (isEligibleFA) {
-                salarySummaryText = `생애 ${(gameState.faCount || 0) + 1}번째 FA 자격 취득 (스토브리그 시장 오픈)`;
-                nextBtnText = 'FA 영입 제안서 확인하기';
-                afterRecapAction = () => {
+            const finishSeasonResolution = (wonChampionship, seriesHeroNote = '') => {
+                if (wonChampionship) {
+                    const champTitle = league === 'MLB'
+                        ? `${gameState.year} MLB 월드시리즈 우승 🏆`
+                        : `${gameState.year} KBO 한국시리즈 우승 🏆`;
+                    seasonAwards.unshift(champTitle);
+                    if (lastSeasonRec) lastSeasonRec.isChampion = true;
+                    gameState.popularity = clamp((gameState.popularity || 25) + 12, 0, 100);
+                    gameState.managerTrust = clamp((gameState.managerTrust || 55) + 10, 0, 100);
                     addLog(
-                        `✍️ ${gameState.year}시즌 종료 · 생애 ${(gameState.faCount || 0) + 1}번째 FA 자격 취득!`,
-                        `통산 ${completedSeasons}시즌을 소화하며 공식 FA 자격을 획득했습니다!`,
+                        `🎉🏆 [${league === 'MLB' ? '월드시리즈 우승!' : '한국시리즈 통합 우승!'}] ${gameState.team} 정상 등극!`,
+                        `${gameState.name} 선수가 ${gameState.year}시즌 ${gameState.team}의 역사적인 ${league === 'MLB' ? '월드시리즈 우승 반지' : 'KBO 한국시리즈 우승 트로피'}를 들어 올렸습니다!${seriesHeroNote ? '<br>' + seriesHeroNote : ''}`,
                         'award'
                     );
-                    openFAMarketModal(perfScore, seasonAwards, false);
-                };
-            } else {
-                const prevSalary = gameState.salary;
-                let newSalary = prevSalary;
-                let contractNote = '';
-
-                if (gameState.faContractYearsLeft && gameState.faContractYearsLeft > 0) {
-                    gameState.faContractYearsLeft -= 1;
-                    const bonus = perfScore >= 115 ? 5000 : 0;
-                    newSalary = prevSalary + bonus;
-                    contractNote = ` (FA 보장${bonus > 0 ? ' +옵션 5,000만' : ''}, 잔여 ${gameState.faContractYearsLeft}년)`;
-                } else {
-                    let salaryChangeRate = 0;
-                    if (perfScore >= 110) salaryChangeRate = 0.40 + Math.random() * 0.22;
-                    else if (perfScore >= 85) salaryChangeRate = 0.18 + Math.random() * 0.14;
-                    else if (perfScore >= 60) salaryChangeRate = 0.05 + Math.random() * 0.08;
-                    else salaryChangeRate = -0.10;
-
-                    if (seasonAwards.some(a => a.includes('MVP') || a.includes('사이영상'))) salaryChangeRate += 0.30;
-                    if (wonChampionship) salaryChangeRate += 0.12;
-                    newSalary = Math.max(3000, Math.round((prevSalary * (1 + salaryChangeRate)) / 500) * 500);
+                } else if (seriesHeroNote) {
+                    addLog(
+                        `🔥 [${league === 'MLB' ? '월드시리즈 7차전' : '한국시리즈 7차전'} 혈투 준우승]`,
+                        `${seriesHeroNote} 아쉽게 마지막 고비를 넘지 못하며 준우승으로 시즌을 마쳤습니다.`,
+                        'highlight'
+                    );
                 }
 
-                const diffSalary = newSalary - prevSalary;
-                gameState.salary = newSalary;
-                if (league === 'MLB') {
-                    gameState.salaryUsd = Math.max(780000, Math.round((newSalary * 10000) / USD_TO_KRW / 10000) * 10000);
+                seasonAwards.forEach(a => gameState.awards.push(a));
+
+                const isEligibleFA = (completedSeasons === 8 || (completedSeasons > 8 && (completedSeasons - 8) % 4 === 0)) && gameState.age < 40;
+                const pendingTransfer = gameState.pendingMlbTransfer;
+
+                let nextAge = gameState.age + 1;
+                const willRetire = nextAge >= 41 || (nextAge >= 38 && perfScore < 45);
+
+                // 연봉 협상 미리 계산 (예정된 MLB 이적 / FA / 은퇴 분기)
+                let salarySummaryText = '';
+                let afterRecapAction = null;
+                let nextBtnText = `${gameState.year + 1}시즌 개막 준비하기`;
+
+                if (willRetire) {
+                    salarySummaryText = '현역 은퇴 심사 대상';
+                    nextBtnText = '현역 은퇴식 & 명예의 전당 투표 진행';
+                    gameState.pendingMlbTransfer = null;
+                    afterRecapAction = () => {
+                        gameState.age = nextAge;
+                        gameState.year += 1;
+                        gameState.half = 1;
+                        gameState.currentSeason = createEmptySeasonRecord(gameState.position, league);
+                        retirePlayer(nextAge >= 41 ? '41세 최고령 현역 마감 (전설의 은퇴)' : '노쇠화로 인한 명예로운 현역 은퇴');
+                    };
+                } else if (pendingTransfer) {
+                    const totalStr = pendingTransfer.totalValueUsd ? formatUsdWithKrw(pendingTransfer.totalValueUsd) : formatMoney(pendingTransfer.totalValue);
+                    salarySummaryText = `🇺🇸 MLB 포스팅 이적 확정: ${pendingTransfer.team} (${pendingTransfer.years}년 총액 ${totalStr})`;
+                    nextBtnText = `🇺🇸 ${pendingTransfer.team} 입단 & 다음 시즌 개막 준비`;
+                    afterRecapAction = () => {
+                        applyMlbTransferOffer(pendingTransfer, true);
+                    };
+                } else if (isEligibleFA) {
+                    salarySummaryText = `생애 ${(gameState.faCount || 0) + 1}번째 FA 자격 취득 (스토브리그 시장 오픈)`;
+                    nextBtnText = 'FA 영입 제안서 확인하기';
+                    afterRecapAction = () => {
+                        addLog(
+                            `✍️ ${gameState.year}시즌 종료 · 생애 ${(gameState.faCount || 0) + 1}번째 FA 자격 취득!`,
+                            `통산 ${completedSeasons}시즌을 소화하며 공식 FA 자격을 획득했습니다!`,
+                            'award'
+                        );
+                        openFAMarketModal(perfScore, seasonAwards, false);
+                    };
                 } else {
-                    gameState.salaryUsd = null;
+                    const prevSalary = gameState.salary;
+                    let newSalary = prevSalary;
+                    let contractNote = '';
+
+                    if (gameState.faContractYearsLeft && gameState.faContractYearsLeft > 0) {
+                        gameState.faContractYearsLeft -= 1;
+                        const bonus = perfScore >= 115 ? 5000 : 0;
+                        newSalary = prevSalary + bonus;
+                        contractNote = ` (FA 보장${bonus > 0 ? ' +옵션 5,000만' : ''}, 잔여 ${gameState.faContractYearsLeft}년)`;
+                    } else {
+                        let salaryChangeRate = 0;
+                        if (perfScore >= 110) salaryChangeRate = 0.40 + Math.random() * 0.22;
+                        else if (perfScore >= 85) salaryChangeRate = 0.18 + Math.random() * 0.14;
+                        else if (perfScore >= 60) salaryChangeRate = 0.05 + Math.random() * 0.08;
+                        else salaryChangeRate = -0.10;
+
+                        if (seasonAwards.some(a => a.includes('MVP') || a.includes('사이영상'))) salaryChangeRate += 0.30;
+                        if (wonChampionship) salaryChangeRate += 0.12;
+                        newSalary = Math.max(3000, Math.round((prevSalary * (1 + salaryChangeRate)) / 500) * 500);
+                    }
+
+                    const diffSalary = newSalary - prevSalary;
+                    gameState.salary = newSalary;
+                    if (league === 'MLB') {
+                        gameState.salaryUsd = Math.max(780000, Math.round((newSalary * 10000) / USD_TO_KRW / 10000) * 10000);
+                    } else {
+                        gameState.salaryUsd = null;
+                    }
+                    gameState.totalSalary += newSalary; gameState.balance = (gameState.balance || 0) + newSalary;
+                    salarySummaryText = league === 'MLB'
+                        ? `${formatUsdWithKrw(gameState.salaryUsd)}${contractNote}`
+                        : `${formatMoney(newSalary)} (${diffSalary >= 0 ? '+' + formatMoney(diffSalary) : formatMoney(diffSalary)})${contractNote}`;
+
+                    addLog(
+                        `🏆 ${gameState.year}시즌 결산 & 스토브리그 연봉 협상`,
+                        `연봉 협상 결과: <strong>${salarySummaryText}</strong>${seasonAwards.length > 0 ? '<br>🏅 획득 타이틀: <strong class="text-amber-300">' + seasonAwards.join(', ') + '</strong>' : ''}${badgeLogs.length > 0 ? '<br>' + badgeLogs.join('<br>') : ''}`,
+                        (seasonAwards.length > 0 || badgeLogs.length > 0) ? 'award' : 'highlight'
+                    );
+
+                    afterRecapAction = () => {
+                        advanceToNextSeason(`${gameState.year + 1}시즌 새해가 밝았습니다! (연봉: ${formatMoney(newSalary)})`);
+                    };
                 }
-                gameState.totalSalary += newSalary; gameState.balance = (gameState.balance || 0) + newSalary;
-                salarySummaryText = league === 'MLB'
-                    ? `${formatUsdWithKrw(gameState.salaryUsd)}${contractNote}`
-                    : `${formatMoney(newSalary)} (${diffSalary >= 0 ? '+' + formatMoney(diffSalary) : formatMoney(diffSalary)})${contractNote}`;
 
-                addLog(
-                    `🏆 ${gameState.year}시즌 결산 & 스토브리그 연봉 협상`,
-                    `연봉 협상 결과: <strong>${salarySummaryText}</strong>${seasonAwards.length > 0 ? '<br>🏅 획득 타이틀: <strong class="text-amber-300">' + seasonAwards.join(', ') + '</strong>' : ''}${badgeLogs.length > 0 ? '<br>' + badgeLogs.join('<br>') : ''}`,
-                    (seasonAwards.length > 0 || badgeLogs.length > 0) ? 'award' : 'highlight'
-                );
-
-                afterRecapAction = () => {
-                    advanceToNextSeason(`${gameState.year + 1}시즌 새해가 밝았습니다! (연봉: ${formatMoney(newSalary)})`);
+                const recapPayload = {
+                    year: gameState.year,
+                    age: gameState.age,
+                    league,
+                    team: gameState.team,
+                    record: lastSeasonRec,
+                    rankings,
+                    seasonAwards,
+                    badgeLogs,
+                    salarySummaryText,
+                    nextButtonLabel: nextBtnText
                 };
-            }
 
-            const recapPayload = {
-                year: gameState.year,
-                age: gameState.age,
-                league,
-                team: gameState.team,
-                record: lastSeasonRec,
-                rankings,
-                seasonAwards,
-                badgeLogs,
-                salarySummaryText,
-                nextButtonLabel: nextBtnText
+                if (wonChampionship) {
+                    openChampionshipFanfareModal(recapPayload, () => {
+                        openSeasonRecapModal(recapPayload, afterRecapAction);
+                    });
+                } else {
+                    openSeasonRecapModal(recapPayload, afterRecapAction);
+                }
             };
 
-            if (wonChampionship) {
-                openChampionshipFanfareModal(recapPayload, () => {
-                    openSeasonRecapModal(recapPayload, afterRecapAction);
+            // ⚾ 가을야구 (한국시리즈 / 월드시리즈 7차전) 진출 및 승부처 직접 개입 판정
+            const mvpBoost = seasonAwards.some(a => a.includes('MVP') || a.includes('사이영상')) ? 0.14 : 0;
+            const finalsReachProb = clamp(0.24 + clamp((perfScore - 65) * 0.004, 0, 0.34) + mvpBoost, 0.18, 0.72);
+            const reachedFinalsGame7 = Math.random() < finalsReachProb;
+
+            if (reachedFinalsGame7) {
+                openPostseasonClutchModal(league, perfScore, seasonAwards, (wonChamp, heroNote) => {
+                    finishSeasonResolution(wonChamp, heroNote);
                 });
             } else {
-                openSeasonRecapModal(recapPayload, afterRecapAction);
+                finishSeasonResolution(false, '');
             }
         }
 
@@ -4997,6 +5839,11 @@
                 <div class="text-[11px] text-emerald-300 mt-2">팬 인기도 +12 · 감독 신뢰도 +10 · 우승 보너스 연봉 반영!</div>
             `;
 
+            trackGameEvent('league_championship', {
+                league: recapInfo.league,
+                team: recapInfo.team,
+                year: recapInfo.year
+            });
             document.getElementById('modal-championship').classList.remove('hidden');
             startChampConfetti();
             playChampionshipFanfareSound();
@@ -5012,6 +5859,138 @@
                 const cb = pendingChampCallback;
                 pendingChampCallback = null;
                 cb();
+            }
+        }
+
+        // ==========================================
+        // 11-C. ⚾ 가을야구 결승 7차전 9회말 승부처 직접 개입 시스템
+        // ==========================================
+        let pendingPostseasonCallback = null;
+
+        function openPostseasonClutchModal(league, perfScore, seasonAwards, onDone) {
+            pendingPostseasonCallback = onDone;
+            const isMlb = league === 'MLB';
+            const seriesName = isMlb ? 'MLB 월드시리즈' : 'KBO 한국시리즈';
+            const opponentPool = (isMlb ? MLB_TEAMS : KBO_TEAMS).filter(t => t !== gameState.team);
+            const opponent = opponentPool[Math.floor(Math.random() * opponentPool.length)];
+            const s = gameState.stats || {};
+
+            // 이도류는 타자/투수 중 더 높은 OVR 파트로 승부처 배정
+            let role = gameState.position;
+            if (role === 'twoway') {
+                const batAvg = ((s.contact || 50) + (s.power || 50) + (s.eye || 50)) / 3;
+                const pitAvg = ((s.velocity || 50) + (s.control || 50) + (s.breaking || 50)) / 3;
+                role = batAvg >= pitAvg ? 'batter' : 'pitcher';
+            }
+
+            document.getElementById('ps-modal-badge').textContent = `🔥 ${gameState.year} ${seriesName} 7차전 9회말`;
+            document.getElementById('ps-modal-title').textContent = `${seriesName} 7차전 9회말 2사 — 운명의 마지막 승부!`;
+            document.getElementById('ps-modal-subtitle').textContent = `${gameState.team} vs ${opponent} (시리즈 전적 3승 3패 동률)`;
+
+            let situationText = '';
+            let options = [];
+
+            if (role === 'batter') {
+                situationText = `3대 4로 1점 뒤진 9회말 2사 2·3루! 상대 마무리 투수가 숨을 고르고 마운드에 서 있습니다. <strong>${gameState.name}</strong> 선수가 방망이를 고쳐 쥐고 타석에 들어섭니다!`;
+                const pwr = round1(s.power || 55);
+                const con = round1(s.contact || 55);
+                const eye = round1(s.eye || 55);
+                options = [
+                    {
+                        title: `💥 초구 몸쪽 강속구 노림수 풀스윙! (파워 ${pwr} 기반)`,
+                        desc: '성공 시 극적인 역전 끝내기 스리런 홈런! (하이리스크 · 하이리턴)',
+                        winProb: clamp(0.28 + (pwr - 55) * 0.009 + (hasBadge('slugger') ? 0.08 : 0), 0.22, 0.78),
+                        winNote: `💥 9회말 2사 역전 끝내기 스리런 홈런 폭발! ${seriesName} 시리즈 MVP급 맹활약!`,
+                        loseNote: `잘 맞은 타구가 담장 바로 앞 워닝트랙에서 잡히며 아쉽게 1점 차로 석패했습니다.`
+                    },
+                    {
+                        title: `🎯 유인구 참아내며 컨택 중심 우중간 가르는 타격 (컨택 ${con} 기반)`,
+                        desc: '주자 2명을 모두 불러들이는 역전 2타점 적시타 노림수',
+                        winProb: clamp(0.36 + (con - 55) * 0.0085 + (hasBadge('clutch') ? 0.08 : 0), 0.28, 0.82),
+                        winNote: `⚡ 2사 만루 풀카운트 승부 끝에 우중간을 가르는 역전 2타점 끝내기 적시타!`,
+                        loseNote: `상대 마무리 투수의 결정구 슬라이더에 헛스윙 삼진으로 물러났습니다.`
+                    },
+                    {
+                        title: `👁️ 철저한 선구안으로 공을 끝까지 보며 출루·폭투 압박 (선구안 ${eye} + 신뢰도 기반)`,
+                        desc: '투수 흔들기로 볼넷 출루 및 후속 타자 연결 작전',
+                        winProb: clamp(0.34 + (eye - 55) * 0.008 + ((gameState.managerTrust || 50) - 50) * 0.002, 0.26, 0.78),
+                        winNote: `👁️ 11구까지 가는 끈질긴 커트 끝에 밀어내기 볼넷과 상대 폭투를 유도하며 대역전승!`,
+                        loseNote: `풀카운트 보더라인 스트라이크 판정에 루킹 삼진을 당하며 경기가 종료되었습니다.`
+                    }
+                ];
+            } else {
+                situationText = `4대 3으로 1점 앞선 9회말 2사 2·3루 위기! 안타 하나면 곧바로 역전패하는 절체절명의 순간, <strong>${gameState.name}</strong> 선수가 마운드에서 마지막 타자를 마주합니다!`;
+                const vel = round1(s.velocity || 55);
+                const brk = round1(s.breaking || 55);
+                const ctl = round1(s.control || 55);
+                options = [
+                    {
+                        title: `🔥 혼신의 최고 구속 하이패스트볼 정면승부! (구속 ${vel} 기반)`,
+                        desc: '타자의 배트를 부수는 압도적 강속구로 헛스윙 삼진 노림수',
+                        winProb: clamp(0.32 + (vel - 55) * 0.009 + (hasBadge('dr_k') ? 0.08 : 0), 0.25, 0.80),
+                        winNote: `🔥 9회말 2사 만루에서 3구 연속 강속구로 헛스윙 삼진을 잡아내며 우승 확정!`,
+                        loseNote: `한가운데 몰린 강속구가 상대 4번 타자에게 통타당하며 역전 끝내기 안타를 허용했습니다.`
+                    },
+                    {
+                        title: `🌀 바깥쪽 낮게 떨어지는 결정구 변화구 승부! (변화구 ${brk} 기반)`,
+                        desc: '유인구로 헛스윙 또는 내야 땅볼 유도',
+                        winProb: clamp(0.36 + (brk - 55) * 0.0085 + (hasBadge('crisis_mgr') ? 0.08 : 0), 0.28, 0.82),
+                        winNote: `🌀 완벽하게 떨어진 결정구 변화구로 유격수 앞 땅볼을 유도해 마지막 아웃카운트 완성!`,
+                        loseNote: `변화구가 원바운드 폭투가 되면서 3루 주자가 홈을 밟아 동점·역전을 허용했습니다.`
+                    },
+                    {
+                        title: `🧊 코너워크 제구 승부 & 수비 시프트 신뢰! (제구 ${ctl} + 신뢰도 기반)`,
+                        desc: '보더라인 정밀 제구로 범타 유도',
+                        winProb: clamp(0.35 + (ctl - 55) * 0.008 + ((gameState.managerTrust || 50) - 50) * 0.002, 0.26, 0.80),
+                        winNote: `🧊 바깥쪽 꽉 찬 보더라인 제구로 얕은 외야 뜬공을 유도하며 극적인 우승 수성!`,
+                        loseNote: `빗맞은 타구가 수비 시프트 빈곳을 빠져나가는 행운의 2타점 적시타가 되었습니다.`
+                    }
+                ];
+            }
+
+            window._postseasonOptions = options;
+
+            document.getElementById('ps-modal-body').innerHTML = `
+                <div class="bg-slate-950/90 border border-amber-500/40 rounded-xl p-4 flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-amber-400/70 shrink-0">
+                        ${generateCharacterSVG(gameState.appearance, gameState.position, gameState.team)}
+                    </div>
+                    <div class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                        ${situationText}
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div class="text-xs font-black text-amber-300">⚡ 승부처 작전을 선택하세요:</div>
+                    ${options.map((opt, idx) => `
+                        <button type="button" onclick="resolvePostseasonClutch(${idx})"
+                            class="w-full p-3.5 rounded-xl bg-slate-950 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-400 text-left transition">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-black text-white text-xs sm:text-sm">${opt.title}</span>
+                                <span class="shrink-0 px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-black">성공률 ${Math.round(opt.winProb * 100)}%</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-1">${opt.desc}</div>
+                        </button>
+                    `).join('')}
+                </div>
+            `;
+
+            document.getElementById('modal-postseason-clutch').classList.remove('hidden');
+        }
+
+        function resolvePostseasonClutch(idx) {
+            const opt = (window._postseasonOptions || [])[idx];
+            document.getElementById('modal-postseason-clutch').classList.add('hidden');
+            if (!opt) {
+                if (pendingPostseasonCallback) pendingPostseasonCallback(false, '');
+                return;
+            }
+            const won = Math.random() < opt.winProb;
+            const note = won ? opt.winNote : opt.loseNote;
+            if (pendingPostseasonCallback) {
+                const cb = pendingPostseasonCallback;
+                pendingPostseasonCallback = null;
+                cb(won, note);
             }
         }
 
@@ -5036,21 +6015,29 @@
             return (gameState.currentSeason.g || 0) > 0;
         }
 
+        function getRequiredPostingSeasons() {
+            if (!gameState) return 7;
+            const red = Math.min(2, gameState.postingSeasonReduction || 0);
+            return Math.max(5, 7 - red);
+        }
+
         function canApplyMlbPosting() {
             if (!gameState) return false;
             if ((gameState.league || 'KBO') !== 'KBO') return false;
             if (gameState.pendingMlbTransfer) return false;
             const kboSeasons = gameState.careerHistory.filter(r => (r.league || 'KBO') === 'KBO').length;
+            const reqSeasons = getRequiredPostingSeasons();
             const ovr = getPlayerOverall();
             const minOvr = gameState.position === 'twoway' ? 70 : 76;
-            // FA가 아닌 다년/일반 계약 중이어도 KBO 7시즌 이상 + 기준 OVR(이도류 70 / 일반 76) 충족 시 포스팅 신청 가능
-            return kboSeasons >= 7 && ovr >= minOvr && gameState.age <= 35;
+            // FA가 아닌 다년/일반 계약 중이어도 기준 시즌(기본 7시즌, 국제대회 우승 시 1시즌씩 단축) + 기준 OVR 충족 시 포스팅 신청 가능
+            return kboSeasons >= reqSeasons && ovr >= minOvr && gameState.age <= 35;
         }
 
         function openMlbPostingModal() {
             if (!canApplyMlbPosting()) {
                 const minOvr = gameState.position === 'twoway' ? 70 : 76;
-                showToast(`KBO 7시즌 이상 활약 및 종합 OVR ${minOvr} 이상이어야 MLB 포스팅 신청이 가능합니다.`, 'error');
+                const reqSeasons = getRequiredPostingSeasons();
+                showToast(`KBO ${reqSeasons}시즌 이상 활약 및 종합 OVR ${minOvr} 이상이어야 MLB 포스팅 신청이 가능합니다.`, 'error');
                 return;
             }
             openFAMarketModal(115, gameState.awards, true);
@@ -5539,6 +6526,10 @@
 
             if (enteredMlb) {
                 gameState.mlbAdaptationHalves = 2; // MLB 첫 시즌(전반기 -7, 후반기 -3) 2단계 적응기 적용
+                trackGameEvent('mlb_debut', {
+                    team: offer.team,
+                    position: gameState.position
+                });
             }
 
             gameState.faCount = (gameState.faCount || 0) + 1;
@@ -5627,7 +6618,8 @@
         function calculateHofBaseVotePercent(state) {
             const split = getSplitLeagueRecords(state, false);
             const champRings = (state.awards || []).filter(a => a.includes('우승')).length;
-            let hofScore = (state.awards.length * 10) + (champRings * 8);
+            const milestoneBonus = (state.milestonesAchieved ? state.milestonesAchieved.length : 0) * 6;
+            let hofScore = (state.awards.length * 10) + (champRings * 8) + milestoneBonus;
 
             if (state.position === 'twoway') {
                 const batSplit = getSplitLeagueRecords(state, false, 'batter');
@@ -5701,17 +6693,20 @@
 
             const getPriority = (title) => {
                 if (title.includes('월드시리즈 우승')) return 1;
-                if (title.includes('한국시리즈 우승') || title.includes('우승')) return 2;
-                if (title.includes('MVP') || title.includes('사이영상')) return 3;
-                if (title.includes('플래티넘글러브')) return 4;
-                if (title.includes('골든글러브') || title.includes('골드글러브') || title.includes('실버슬러거') || title.includes('올-MLB') || title.includes('수비상')) return 5;
-                if (title.includes('올스타')) return 6;
-                if (title.includes('신인왕')) return 7;
-                if (title.includes('타격왕') || title.includes('홈런왕') || title.includes('타점왕') || title.includes('도루왕') || title.includes('다승왕') || title.includes('탈삼진왕') || title.includes('ERA 1위') || title.includes('OPS 1위')) return 8;
-                return 9;
+                if (title.includes('한국시리즈 우승')) return 2;
+                if (title.includes('WBC') || title.includes('아시안게임') || title.includes('프리미어12') || title.includes('우승')) return 3;
+                if (title.includes('MVP') || title.includes('사이영상')) return 4;
+                if (title.includes('플래티넘글러브')) return 5;
+                if (title.includes('골든글러브') || title.includes('골드글러브') || title.includes('실버슬러거') || title.includes('올-MLB') || title.includes('수비상')) return 6;
+                if (title.includes('올스타')) return 7;
+                if (title.includes('신인왕')) return 8;
+                if (title.includes('타격왕') || title.includes('홈런왕') || title.includes('타점왕') || title.includes('도루왕') || title.includes('다승왕') || title.includes('탈삼진왕') || title.includes('ERA 1위') || title.includes('OPS 1위')) return 9;
+                if (title.includes('클럽') || title.includes('안타') || title.includes('홈런') || title.includes('타점') || title.includes('승') || title.includes('탈삼진')) return 10;
+                return 11;
             };
 
             const getIcon = (title) => {
+                if (title.includes('WBC') || title.includes('아시안게임') || title.includes('프리미어12')) return '🇰🇷';
                 if (title.includes('우승')) return '🏆';
                 if (title.includes('MVP') || title.includes('사이영상')) return '👑';
                 if (title.includes('플래티넘')) return '💎';
@@ -5847,6 +6842,11 @@
 
             gameState.isRetired = true;
             saveGame();
+            trackGameEvent('player_retired', {
+                position: gameState.position,
+                seasons: gameState.careerHistory.length,
+                awards_count: (gameState.awards || []).length
+            });
 
             document.getElementById('screen-game').classList.add('hidden');
             document.getElementById('screen-retire').classList.remove('hidden');
@@ -6006,6 +7006,7 @@
                 hofScore
             };
 
+            hideHof3DViewer();
             document.getElementById('retire-player-title').textContent = `[명예의 전당 투표 진행 중] ${gameState.name}`;
             saveToHallOfFame(gameState, reason, '명예의 전당 투표 진행 중', hofScore, currentHofVoteState);
             runHofVotingAnimation(votePct, 1);
@@ -6110,7 +7111,11 @@
 
                 commentary.innerHTML = `<strong class="text-emerald-300">축하합니다!</strong> 득표율 <strong>${finalVote.toFixed(1)}%</strong>로 75.0% 벽을 돌파하며 ${attemptYear === 1 ? '명예로운 첫 턴(1년 차) 헌액' : `${attemptYear}년 차 극적인 헌액`}에 성공했습니다!`;
                 showToast(`🏛️ 명예의 전당 헌액 확정! (득표율 ${finalVote.toFixed(1)}%)`, 'success');
-            } else if (finalVote < 5.0) {
+                showHof3DViewer(gameState, finalVote, attemptYear);
+            } else {
+                hideHof3DViewer();
+            }
+            if (finalVote < 5.0) {
                 pctDisplay.classList.remove('text-white', 'text-amber-400');
                 pctDisplay.classList.add('text-rose-400');
                 statusPill.textContent = `피선거권 소멸 (5% 미만 · ${finalVote.toFixed(1)}%)`;
@@ -6143,6 +7148,241 @@
             const boost = Number((2.4 + Math.random() * 2.4).toFixed(1));
             const nextVote = clamp(Number((currentHofVoteState.currentVote + boost).toFixed(1)), 5.0, 99.2);
             runHofVotingAnimation(nextVote, nextYear);
+        }
+
+        // ==========================================
+        // 12-B. 🏛️ Three.js 3D 명예의 전당 헌액 동판 & 트로피 뷰어
+        // ==========================================
+        let hof3dCtx = {
+            animId: null,
+            renderer: null,
+            scene: null,
+            camera: null,
+            group: null,
+            confetti: null,
+            isDragging: false,
+            prevX: 0,
+            prevY: 0,
+            rotY: 0,
+            rotX: 0,
+            autoSpin: true
+        };
+
+        function hideHof3DViewer() {
+            const box = document.getElementById('hof-3d-induction-box');
+            if (box) box.classList.add('hidden');
+            if (hof3dCtx.animId) {
+                cancelAnimationFrame(hof3dCtx.animId);
+                hof3dCtx.animId = null;
+            }
+            if (hof3dCtx.renderer && hof3dCtx.renderer.domElement) {
+                try { hof3dCtx.renderer.dispose(); } catch (e) {}
+            }
+            hof3dCtx.renderer = null;
+        }
+
+        function createHofPlaqueTexture(playerObj, votePct, attemptYear) {
+            const c = document.createElement('canvas');
+            c.width = 1024;
+            c.height = 640;
+            const ctx = c.getContext('2d');
+
+            const grad = ctx.createLinearGradient(0, 0, 1024, 640);
+            grad.addColorStop(0, '#1e293b');
+            grad.addColorStop(0.5, '#0f172a');
+            grad.addColorStop(1, '#1e1b4b');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1024, 640);
+
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 14;
+            ctx.strokeRect(24, 24, 976, 592);
+
+            ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(44, 44, 936, 552);
+
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = '900 30px "Noto Sans KR", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('★ HALL OF FAME INDUCTEE ★', 512, 118);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 72px "Noto Sans KR", sans-serif';
+            ctx.fillText(playerObj.name || 'LEGEND', 512, 225);
+
+            ctx.fillStyle = '#34d399';
+            ctx.font = '800 34px "Noto Sans KR", sans-serif';
+            const teamStr = `${playerObj.team || 'KBO'} · ${attemptYear}년 차 득표율 ${Number(votePct).toFixed(1)}%`;
+            ctx.fillText(teamStr, 512, 295);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = '700 28px "Noto Sans KR", sans-serif';
+            const seasonsCnt = (playerObj.careerHistory || []).length;
+            const awardsCnt = (playerObj.awards || []).length;
+            ctx.fillText(`통산 ${seasonsCnt}시즌 활약 · 수상 ${awardsCnt}회`, 512, 375);
+
+            ctx.fillStyle = '#f59e0b';
+            ctx.font = '800 26px "Noto Sans KR", sans-serif';
+            ctx.fillText('BBWAA & KBO LEGENDARY HONOR', 512, 495);
+
+            const tex = new THREE.CanvasTexture(c);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        function burstHof3DConfetti() {
+            if (!hof3dCtx.confetti) return;
+            const pos = hof3dCtx.confetti.geometry.attributes.position.array;
+            for (let i = 0; i < pos.length; i += 3) {
+                pos[i] = (Math.random() - 0.5) * 8;
+                pos[i + 1] = 2.5 + Math.random() * 4;
+                pos[i + 2] = (Math.random() - 0.5) * 6;
+            }
+            hof3dCtx.confetti.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function showHof3DViewer(playerObj, votePct, attemptYear) {
+            hideHof3DViewer();
+            if (typeof THREE === 'undefined') return;
+            const box = document.getElementById('hof-3d-induction-box');
+            const wrap = document.getElementById('hof-3d-canvas-wrap');
+            if (!box || !wrap) return;
+
+            box.classList.remove('hidden');
+            document.getElementById('hof-3d-title').textContent = `🏛️ ${playerObj.name} 명예의 전당 3D 헌액 기념 동판`;
+            document.getElementById('hof-3d-caption').textContent = `득표율 ${Number(votePct).toFixed(1)}% · ${attemptYear}년 차 헌액`;
+
+            const width = Math.max(280, wrap.clientWidth || 640);
+            const height = Math.max(220, wrap.clientHeight || 272);
+
+            const scene = new THREE.Scene();
+            const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
+            camera.position.set(0, 0.3, 6.2);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            renderer.setSize(width, height);
+            wrap.innerHTML = '';
+            wrap.appendChild(renderer.domElement);
+
+            const ambient = new THREE.AmbientLight(0xffffff, 0.85);
+            scene.add(ambient);
+            const keyLight = new THREE.DirectionalLight(0xfff3c4, 1.35);
+            keyLight.position.set(4, 6, 5);
+            scene.add(keyLight);
+            const rimLight = new THREE.PointLight(0x38bdf8, 1.1, 15);
+            rimLight.position.set(-4, -2, 3);
+            scene.add(rimLight);
+
+            const group = new THREE.Group();
+            const goldMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.75, roughness: 0.25 });
+            const bronzeMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.35 });
+
+            // 명예의 전당 동판 프레임 & 각인면
+            const backFrame = new THREE.Mesh(new THREE.BoxGeometry(3.5, 2.25, 0.16), bronzeMat);
+            group.add(backFrame);
+
+            const plaqueTex = createHofPlaqueTexture(playerObj, votePct, attemptYear);
+            const plaqueFace = new THREE.Mesh(
+                new THREE.PlaneGeometry(3.26, 2.02),
+                new THREE.MeshBasicMaterial({ map: plaqueTex })
+            );
+            plaqueFace.position.z = 0.09;
+            group.add(plaqueFace);
+
+            // 상단 황금 트로피 장식
+            const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.14, 20), goldMat);
+            cupBase.position.set(0, 1.32, 0.12);
+            group.add(cupBase);
+            const cupStem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.22, 16), goldMat);
+            cupStem.position.set(0, 1.48, 0.12);
+            group.add(cupStem);
+            const cupBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.12, 0.36, 20), goldMat);
+            cupBowl.position.set(0, 1.72, 0.12);
+            group.add(cupBowl);
+
+            scene.add(group);
+
+            // 3D 황금 입자(폭죽)
+            const pCount = 120;
+            const pPositions = new Float32Array(pCount * 3);
+            const pSpeeds = new Float32Array(pCount);
+            for (let i = 0; i < pCount; i++) {
+                pPositions[i * 3] = (Math.random() - 0.5) * 8;
+                pPositions[i * 3 + 1] = (Math.random() - 0.5) * 5;
+                pPositions[i * 3 + 2] = (Math.random() - 0.5) * 4;
+                pSpeeds[i] = 0.015 + Math.random() * 0.025;
+            }
+            const pGeo = new THREE.BufferGeometry();
+            pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+            const pMat = new THREE.PointsMaterial({ color: 0xfbbf24, size: 0.09, transparent: true, opacity: 0.9 });
+            const confetti = new THREE.Points(pGeo, pMat);
+            scene.add(confetti);
+
+            hof3dCtx = {
+                animId: null,
+                renderer,
+                scene,
+                camera,
+                group,
+                confetti,
+                isDragging: false,
+                prevX: 0,
+                prevY: 0,
+                rotY: 0,
+                rotX: 0,
+                autoSpin: true
+            };
+
+            const onPointerDown = (e) => {
+                hof3dCtx.isDragging = true;
+                hof3dCtx.autoSpin = false;
+                const pt = e.touches ? e.touches[0] : e;
+                hof3dCtx.prevX = pt.clientX;
+                hof3dCtx.prevY = pt.clientY;
+            };
+            const onPointerMove = (e) => {
+                if (!hof3dCtx.isDragging) return;
+                const pt = e.touches ? e.touches[0] : e;
+                const dx = (pt.clientX - hof3dCtx.prevX) * 0.012;
+                const dy = (pt.clientY - hof3dCtx.prevY) * 0.012;
+                hof3dCtx.rotY += dx;
+                hof3dCtx.rotX = clamp(hof3dCtx.rotX + dy, -0.65, 0.65);
+                hof3dCtx.prevX = pt.clientX;
+                hof3dCtx.prevY = pt.clientY;
+            };
+            const onPointerUp = () => { hof3dCtx.isDragging = false; };
+
+            renderer.domElement.addEventListener('mousedown', onPointerDown);
+            renderer.domElement.addEventListener('touchstart', onPointerDown, { passive: true });
+            window.addEventListener('mousemove', onPointerMove);
+            window.addEventListener('touchmove', onPointerMove, { passive: true });
+            window.addEventListener('mouseup', onPointerUp);
+            window.addEventListener('touchend', onPointerUp);
+
+            const tick = () => {
+                if (!hof3dCtx.renderer) return;
+                if (hof3dCtx.autoSpin) {
+                    hof3dCtx.rotY += 0.008;
+                }
+                hof3dCtx.group.rotation.y = hof3dCtx.rotY;
+                hof3dCtx.group.rotation.x = hof3dCtx.rotX;
+
+                const arr = hof3dCtx.confetti.geometry.attributes.position.array;
+                for (let i = 0; i < pCount; i++) {
+                    arr[i * 3 + 1] -= pSpeeds[i];
+                    if (arr[i * 3 + 1] < -2.6) {
+                        arr[i * 3 + 1] = 2.8;
+                        arr[i * 3] = (Math.random() - 0.5) * 8;
+                    }
+                }
+                hof3dCtx.confetti.geometry.attributes.position.needsUpdate = true;
+
+                hof3dCtx.renderer.render(hof3dCtx.scene, hof3dCtx.camera);
+                hof3dCtx.animId = requestAnimationFrame(tick);
+            };
+            tick();
         }
 
         // ==========================================
