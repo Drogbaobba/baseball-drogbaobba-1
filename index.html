@@ -62,6 +62,26 @@
         .stat-delta-badge {
             animation: statDeltaFade 3s ease-out forwards;
         }
+        @keyframes creditsRoll {
+            0% { transform: translateY(100%); }
+            100% { transform: translateY(-100%); }
+        }
+        .credits-roll-track {
+            animation: creditsRoll var(--credits-duration, 18s) linear infinite;
+            will-change: transform;
+        }
+        .credits-stage:hover .credits-roll-track,
+        .credits-roll-track.paused {
+            animation-play-state: paused;
+        }
+        @keyframes champPopIn {
+            0% { opacity: 0; transform: scale(0.75) translateY(20px); }
+            65% { opacity: 1; transform: scale(1.04) translateY(-4px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        .champ-card-pop {
+            animation: champPopIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between selection:bg-emerald-500 selection:text-white">
@@ -294,7 +314,8 @@
                             <span id="ui-league-badge" class="px-2.5 py-0.5 rounded-md bg-sky-600 text-white text-xs font-black tracking-wide">🇰🇷 KBO 리그</span>
                             <span id="ui-team-badge" class="px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-bold">서울 히어로즈</span>
                             <span id="ui-fa-status-badge" class="hidden px-2.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold">FA 다년계약</span>
-                            <span id="ui-mlb-adapt-badge" class="hidden px-2.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-bold">🇺🇸 MLB 적응기 (-5)</span>
+                            <span id="ui-mlb-adapt-badge" class="hidden px-2.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 border border-rose-500/40 text-xs font-bold">🇺🇸 MLB 적응기 (-7)</span>
+                            <span id="ui-pending-mlb-badge" class="hidden px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-400/50 text-xs font-black">✈️ 시즌 후 MLB 합류 확정</span>
                             <span id="ui-pos-badge" class="px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 text-xs font-semibold">야수 · 우투좌타</span>
                             <span id="ui-trait-badge" class="px-2.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/40 text-xs font-bold">✨ 히든특성</span>
                             <span id="ui-potential-badge" class="px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 border border-sky-500/40 text-xs font-bold">📘 포텐셜: 수재</span>
@@ -591,17 +612,17 @@
                 <!-- KBO 실존 레전드/스타 유사도 비교 카드 -->
                 <div id="retire-kbo-comp-box" class="mb-6"></div>
 
-                <!-- 수상 내역 및 누적 연봉 -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-                    <div class="bg-slate-950/70 rounded-xl p-4 border border-slate-800">
-                        <div class="text-xs text-slate-400 font-bold mb-1">통산 누적 연봉 (한미 합산)</div>
-                        <div id="retire-total-salary" class="text-xl font-black text-amber-400">125억 4,000만원</div>
+                <!-- 통산 누적 연봉 & 우승 반지 요약 -->
+                <div class="bg-slate-950/70 rounded-xl p-4 border border-slate-800 mb-5 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs text-slate-400 font-bold mb-0.5">통산 누적 연봉 (한미 합산)</div>
+                        <div id="retire-total-salary" class="text-xl sm:text-2xl font-black text-amber-400">125억 4,000만원</div>
                     </div>
-                    <div class="bg-slate-950/70 rounded-xl p-4 border border-slate-800">
-                        <div class="text-xs text-slate-400 font-bold mb-1">주요 타이틀 및 수상 내역</div>
-                        <div id="retire-awards-list" class="text-xs text-slate-200 leading-relaxed max-h-20 overflow-y-auto">수상 기록 없음</div>
-                    </div>
+                    <div id="retire-champ-summary" class="text-right"></div>
                 </div>
+
+                <!-- 🎬 커리어 수상 실적 엔딩 크레딧 -->
+                <div id="retire-awards-credits-box" class="mb-6"></div>
 
                 <div class="flex flex-col sm:flex-row gap-3">
                     <button type="button" onclick="openShareModal('retired')" class="flex-1 py-3.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-300 font-bold text-sm transition">
@@ -689,6 +710,29 @@
     </div>
 
     <!-- ========================================== -->
+    <!-- 모달 10: 리그 우승 빵빠레 축하 모달 (KBO 한국시리즈 / MLB 월드시리즈) -->
+    <!-- ========================================== -->
+    <div id="modal-championship" class="hidden fixed inset-0 z-[60] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-hidden">
+        <canvas id="champ-confetti-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+        <div class="relative z-10 champ-card-pop bg-gradient-to-b from-amber-950/90 via-slate-900/95 to-slate-950/95 border-2 border-amber-400 rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center shadow-[0_0_60px_rgba(251,191,36,0.35)]">
+            <div class="text-5xl sm:text-6xl mb-3 animate-bounce">🏆</div>
+            <span id="champ-modal-league-tag" class="inline-block px-3.5 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-black tracking-wider mb-2 shadow">
+                KBO KOREAN SERIES CHAMPIONS
+            </span>
+            <h3 id="champ-modal-title" class="text-2xl sm:text-3xl font-black text-white drop-shadow">2026 KBO 한국시리즈 우승!</h3>
+            <p id="champ-modal-subtitle" class="text-sm font-bold text-amber-300 mt-1.5">LG 트윈스 · 통산 1번째 우승 반지 획득!</p>
+
+            <div id="champ-modal-avatar" class="w-24 h-24 rounded-2xl border-2 border-amber-400/80 mx-auto my-4 overflow-hidden shadow-xl"></div>
+
+            <div id="champ-modal-stats" class="bg-slate-950/80 border border-amber-500/30 rounded-2xl p-4 text-xs sm:text-sm text-slate-200 leading-relaxed mb-5"></div>
+
+            <button type="button" onclick="closeChampionshipModal()" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-black text-sm sm:text-base shadow-xl transition">
+                🎉 우승 트로피 번쩍! 시즌 결산 &amp; 시상식 보기
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
     <!-- 모달 7: 시즌 결산 성적 · 리그 순위 · 타이틀 시상식 모달 -->
     <!-- ========================================== -->
     <div id="modal-season-recap" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4">
@@ -742,6 +786,7 @@
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
+            <div id="career-league-filter-bar" class="px-6 py-2.5 bg-slate-950/70 border-b border-slate-800 flex flex-wrap items-center gap-2"></div>
             <div class="p-4 sm:p-6 overflow-auto flex-grow">
                 <table class="w-full text-xs sm:text-sm text-center border-collapse whitespace-nowrap">
                     <thead id="career-table-head" class="bg-slate-950 text-slate-400 border-b border-slate-800"></thead>
@@ -972,15 +1017,15 @@
                 id: 'MLB',
                 badge: '🇺🇸 메이저리그 (MLB)',
                 name: '메이저리그 (MLB)',
-                avgStat: 75,
+                avgStat: 77,
                 halfGames: 81,        // 162경기 체제 (전반기 12주 81G + 후반기 12주 81G = 총 24주)
                 halfWeeks: 12,
                 totalWeeks: 24,
                 halfStarts: 17,
-                avgModifier: -0.028,
-                kRateMult: 1.24,
-                eraBase: 7.35,
-                hrAllowedMult: 1.32,
+                avgModifier: -0.034,
+                kRateMult: 1.30,
+                eraBase: 7.60,
+                hrAllowedMult: 1.38,
                 growthMult: 1.22,
                 hofMultiplier: 1.5
             }
@@ -1369,9 +1414,10 @@
                 category: '초반·가성비',
                 name: '🥤 프로틴 & 스포츠 영양제',
                 cost: 300,
-                repeatable: false,
-                perSeason: true,
-                desc: '시즌당 1회 · 타자 파워+0.5·주루+0.4 / 투수 구속+0.5·스태미나+0.4 & 체력 +6'
+                repeatable: true,
+                perSeason: false,
+                maxCount: 10,
+                desc: '통산 최대 10회 · 타자 파워+0.5·주루+0.4 / 투수 구속+0.5·스태미나+0.4 & 체력 +6'
             },
             {
                 id: 'custom_gear',
@@ -1386,9 +1432,10 @@
                 category: '초반·가성비',
                 name: '🎥 고속카메라 폼 교정 레슨',
                 cost: 900,
-                repeatable: false,
-                perSeason: true,
-                desc: '시즌당 1회 · 타자 선구안+0.8·컨택+0.6 / 투수 제구+0.8·변화구+0.6 즉시 상승'
+                repeatable: true,
+                perSeason: false,
+                maxCount: 10,
+                desc: '통산 최대 10회 · 타자 선구안+0.8·컨택+0.6 / 투수 제구+0.8·변화구+0.6 즉시 상승'
             },
             {
                 id: 'night_cage',
@@ -1435,8 +1482,9 @@
                 category: '스탯·특훈',
                 name: '✈️ 바이오메카닉스 단기 특훈',
                 cost: 20000,
-                repeatable: true,
-                desc: '즉시 주력 스탯 2종 +1~2 상승 (체력 -8 소모, 반복 가능)'
+                repeatable: false,
+                perSeason: true,
+                desc: '시즌당 1회 · 즉시 주력 스탯 2종 +1~2 상승 (체력 -8 소모)'
             },
             {
                 id: 'youth_foundation',
@@ -1453,6 +1501,50 @@
                 cost: 300000,
                 repeatable: false,
                 desc: 'HOF 득표율 +3.5% 추가 & 은퇴 시 특별 구단주/원장 칭호 해금'
+            },
+            {
+                id: 'building_gangnam',
+                category: '초호화·자산',
+                name: '🏢 강남 랜드마크 빌딩 매입',
+                cost: 1500000,
+                repeatable: false,
+                annualIncome: 80000,
+                desc: '150억원 · 매년 새 시즌 임대 수익 +8억원 자동 입금 · 팬 인기도 +10'
+            },
+            {
+                id: 'baseball_school',
+                category: '초호화·레거시',
+                name: '🎓 야구 명문 고등학교 창단',
+                cost: 3000000,
+                repeatable: false,
+                desc: '300억원 · 학교 설립자 등극! HOF 대폭 보너스 · 팬 인기도 +15 · 특별 공로상 수여'
+            },
+            {
+                id: 'private_dome',
+                category: '초호화·자산',
+                name: '🏟️ 민간 전용 돔구장 건립',
+                cost: 7000000,
+                repeatable: false,
+                annualIncome: 300000,
+                desc: '700억원 · 매년 대관·흥행 수익 +30억원 자동 입금 · 훈련 성장 효율 +10% · HOF 보너스'
+            },
+            {
+                id: 'kbo_team_owner',
+                category: '초호화·레거시',
+                name: '⚾ 한국 프로야구(KBO) 구단 인수',
+                cost: 12000000,
+                repeatable: false,
+                annualIncome: 450000,
+                desc: '1,200억원 · KBO 구단주 등극! 매년 배당 수익 +45억원 · HOF 초대형 보너스 · 특별 공로상'
+            },
+            {
+                id: 'mlb_group_owner',
+                category: '초호화·레거시',
+                name: '🌍 글로벌 스포츠 그룹 & MLB 구단 지분 인수',
+                cost: 25000000,
+                repeatable: false,
+                annualIncome: 800000,
+                desc: '2,500억원 · 전설의 야구 재벌! 매년 글로벌 수익 +80억원 · HOF 최상급 보너스 · 특별 공로상'
             }
         ];
 
@@ -2098,6 +2190,8 @@
                         if (!gameState.trait) gameState.trait = HIDDEN_TRAITS[0];
                         if (!gameState.potential) gameState.potential = rollPotentialTier();
                         if (!gameState.seasonPurchasedItems) gameState.seasonPurchasedItems = [];
+                        if (!gameState.itemPurchaseCounts) gameState.itemPurchaseCounts = {};
+                        if (gameState.pendingMlbTransfer === undefined) gameState.pendingMlbTransfer = null;
                         if (gameState.stats) {
                             Object.keys(gameState.stats).forEach(k => {
                                 gameState.stats[k] = round1(gameState.stats[k]);
@@ -2112,6 +2206,13 @@
                         if (!gameState.appearance) {
                             gameState.appearance = { skin: 'warm', hair: 'short', face: 'cheerful' };
                         }
+                        // 기존 버그로 음수(-)가 된 연봉/자산 세이브 데이터 자동 복구
+                        if (gameState.salary < 0) gameState.salary = Math.max(3000, Math.abs(gameState.salary));
+                        if (gameState.salaryUsd !== null && gameState.salaryUsd < 0) {
+                            gameState.salaryUsd = Math.max(780000, Math.abs(gameState.salaryUsd));
+                        }
+                        if (gameState.balance < 0) gameState.balance = Math.abs(gameState.balance);
+                        if (gameState.totalSalary < 0) gameState.totalSalary = Math.abs(gameState.totalSalary);
                         showGameScreen();
                         updateDashboardUI();
                         showToast('저장된 커리어를 불러왔습니다!', 'info');
@@ -2373,6 +2474,8 @@
                 balance: isCollege ? 5000 : 3000,
                 purchasedItems: [],
                 seasonPurchasedItems: [],
+                itemPurchaseCounts: {},
+                pendingMlbTransfer: null,
                 campCount: 0,
                 totalSalary: isCollege ? 5000 : 3000,
                 faContractYearsLeft: 0,
@@ -2459,8 +2562,21 @@
             const adaptBadge = document.getElementById('ui-mlb-adapt-badge');
             if (league === 'MLB' && gameState.mlbAdaptationHalves > 0) {
                 adaptBadge.classList.remove('hidden');
+                adaptBadge.textContent = gameState.mlbAdaptationHalves >= 2
+                    ? '🇺🇸 MLB 적응기 1단계 (-7)'
+                    : '🇺🇸 MLB 적응기 2단계 (-3)';
             } else {
                 adaptBadge.classList.add('hidden');
+            }
+
+            const pendingMlbBadge = document.getElementById('ui-pending-mlb-badge');
+            if (pendingMlbBadge) {
+                if (gameState.pendingMlbTransfer) {
+                    pendingMlbBadge.classList.remove('hidden');
+                    pendingMlbBadge.textContent = `✈️ 시즌 후 ${gameState.pendingMlbTransfer.team} (MLB) 합류 확정`;
+                } else {
+                    pendingMlbBadge.classList.add('hidden');
+                }
             }
 
             const fpLabel = gameState.position === 'twoway'
@@ -2561,6 +2677,13 @@
             const postingBtn = document.getElementById('btn-mlb-posting');
             if (canApplyMlbPosting()) {
                 postingBtn.classList.remove('hidden');
+                const subEl = postingBtn.querySelector('div > div:nth-child(2)');
+                if (subEl) {
+                    const contractTag = (gameState.faContractYearsLeft && gameState.faContractYearsLeft > 0)
+                        ? `계약 잔여 ${gameState.faContractYearsLeft}년 중 · `
+                        : '소속팀 계약 중 · ';
+                    subEl.textContent = `${contractTag}OVR ${getPlayerOverall()} (메이저리그 구단 입찰 확인)`;
+                }
             } else {
                 postingBtn.classList.add('hidden');
             }
@@ -2834,6 +2957,7 @@
             if (gameState.balance === undefined) gameState.balance = gameState.totalSalary || 3000;
             if (!gameState.purchasedItems) gameState.purchasedItems = [];
             if (!gameState.seasonPurchasedItems) gameState.seasonPurchasedItems = [];
+            if (!gameState.itemPurchaseCounts) gameState.itemPurchaseCounts = {};
             if (gameState.hasPersonalTrainer && !gameState.purchasedItems.includes('trainer')) {
                 gameState.purchasedItems.push('trainer');
             }
@@ -2842,14 +2966,23 @@
             const listBox = document.getElementById('salary-store-items-list');
 
             listBox.innerHTML = SALARY_STORE_ITEMS.map(item => {
+                const usedCount = gameState.itemPurchaseCounts[item.id] || 0;
+                const isMaxed = item.maxCount ? usedCount >= item.maxCount : false;
                 const isSeasonDone = item.perSeason && gameState.seasonPurchasedItems.includes(item.id);
-                const isPermanentOwned = !item.repeatable && !item.perSeason && gameState.purchasedItems.includes(item.id);
-                const isBlocked = isSeasonDone || isPermanentOwned;
+                const isPermanentOwned = !item.repeatable && !item.perSeason && !item.maxCount && gameState.purchasedItems.includes(item.id);
+                const isBlocked = isSeasonDone || isPermanentOwned || isMaxed;
                 const canAfford = gameState.balance >= item.cost;
-                const countTag = item.repeatable && (gameState.campCount || 0) > 0 ? ` (${gameState.campCount}회 완료)` : '';
+                let countTag = '';
+                if (item.maxCount) {
+                    countTag = ` <span class="text-xs font-bold ${isMaxed ? 'text-emerald-400' : 'text-sky-400'}">(${usedCount}/${item.maxCount}회)</span>`;
+                } else if (item.id === 'overseas_camp' && (gameState.campCount || 0) > 0) {
+                    countTag = ` <span class="text-xs font-bold text-sky-400">(통산 ${gameState.campCount}회)</span>`;
+                }
                 const catStyle = item.category === '초반·가성비'
                     ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                    : 'bg-slate-800 text-slate-300';
+                    : item.category.startsWith('초호화')
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-400/50'
+                        : 'bg-slate-800 text-slate-300';
 
                 return `
                     <div class="bg-slate-950/90 border ${isBlocked ? 'border-emerald-500/50' : 'border-slate-800'} rounded-xl p-4 flex flex-col justify-between gap-3">
@@ -2867,7 +3000,7 @@
                                 : canAfford
                                     ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 shadow'
                                     : 'bg-slate-800 text-slate-500 hover:bg-slate-700'}">
-                            ${isSeasonDone ? '✓ 이번 시즌 구매 완료' : isPermanentOwned ? '✓ 보유 및 적용중' : canAfford ? '투자 / 구매하기' : '보유 자산 부족'}
+                            ${isMaxed ? `✓ 최대 횟수 완료 (${item.maxCount}/${item.maxCount}회)` : isSeasonDone ? '✓ 이번 시즌 구매 완료' : isPermanentOwned ? '✓ 보유 및 적용중' : canAfford ? '투자 / 구매하기' : '보유 자산 부족'}
                         </button>
                     </div>
                 `;
@@ -2886,12 +3019,18 @@
             if (!item || !gameState) return;
             if (!gameState.purchasedItems) gameState.purchasedItems = [];
             if (!gameState.seasonPurchasedItems) gameState.seasonPurchasedItems = [];
+            if (!gameState.itemPurchaseCounts) gameState.itemPurchaseCounts = {};
 
+            const curUsed = gameState.itemPurchaseCounts[item.id] || 0;
+            if (item.maxCount && curUsed >= item.maxCount) {
+                showToast(`이 항목은 통산 최대 ${item.maxCount}회까지만 구매할 수 있습니다.`, 'info');
+                return;
+            }
             if (item.perSeason && gameState.seasonPurchasedItems.includes(item.id)) {
                 showToast('이번 시즌에 이미 구매한 항목입니다. 다음 시즌에 다시 구매할 수 있습니다.', 'info');
                 return;
             }
-            if (!item.repeatable && !item.perSeason && gameState.purchasedItems.includes(item.id)) {
+            if (!item.repeatable && !item.perSeason && !item.maxCount && gameState.purchasedItems.includes(item.id)) {
                 showToast('이미 구매하여 적용 중인 항목입니다.', 'info');
                 return;
             }
@@ -2908,7 +3047,7 @@
             };
 
             if (item.id === 'protein_pack') {
-                gameState.seasonPurchasedItems.push(item.id);
+                gameState.itemPurchaseCounts[item.id] = curUsed + 1;
                 gameState.stamina = clamp(gameState.stamina + 6, 10, 100);
                 if (gameState.position === 'twoway') { addSt('power', 0.4); addSt('velocity', 0.4); addSt('stamina', 0.3); }
                 else if (gameState.position === 'batter') { addSt('power', 0.5); addSt('speed', 0.4); }
@@ -2919,7 +3058,7 @@
                 else if (gameState.position === 'batter') { addSt('contact', 1.0); addSt('defense', 0.8); }
                 else { addSt('control', 1.0); addSt('breaking', 0.8); }
             } else if (item.id === 'form_lesson') {
-                gameState.seasonPurchasedItems.push(item.id);
+                gameState.itemPurchaseCounts[item.id] = curUsed + 1;
                 if (gameState.position === 'twoway') { addSt('eye', 0.6); addSt('control', 0.6); addSt('breaking', 0.5); }
                 else if (gameState.position === 'batter') { addSt('eye', 0.8); addSt('contact', 0.6); }
                 else { addSt('control', 0.8); addSt('breaking', 0.6); }
@@ -2927,6 +3066,7 @@
                 gameState.purchasedItems.push(item.id);
                 Object.keys(s).forEach(k => addSt(k, 0.4));
             } else if (item.id === 'overseas_camp') {
+                gameState.seasonPurchasedItems.push(item.id);
                 gameState.campCount = (gameState.campCount || 0) + 1;
                 gameState.stamina = clamp(gameState.stamina - 8, 10, 100);
                 if (gameState.position === 'twoway') {
@@ -2944,6 +3084,21 @@
                 if (item.id === 'trainer') gameState.hasPersonalTrainer = true;
                 if (item.id === 'academy_owner') {
                     gameState.awards.push(`${gameState.year} 베이스볼 아카데미 설립 (사회공헌상)`);
+                } else if (item.id === 'building_gangnam') {
+                    gameState.popularity = clamp((gameState.popularity || 25) + 10, 0, 100);
+                    gameState.awards.push(`${gameState.year} 강남 랜드마크 빌딩 소유주`);
+                } else if (item.id === 'baseball_school') {
+                    gameState.popularity = clamp((gameState.popularity || 25) + 15, 0, 100);
+                    gameState.awards.push(`${gameState.year} 야구 명문 고등학교 창단 (교육공로상)`);
+                } else if (item.id === 'private_dome') {
+                    gameState.popularity = clamp((gameState.popularity || 25) + 18, 0, 100);
+                    gameState.awards.push(`${gameState.year} 민간 전용 돔구장 건립 (야구발전 공로상)`);
+                } else if (item.id === 'kbo_team_owner') {
+                    gameState.popularity = clamp((gameState.popularity || 25) + 25, 0, 100);
+                    gameState.awards.push(`${gameState.year} 한국 프로야구(KBO) 구단 인수 (명예 구단주)`);
+                } else if (item.id === 'mlb_group_owner') {
+                    gameState.popularity = clamp((gameState.popularity || 25) + 30, 0, 100);
+                    gameState.awards.push(`${gameState.year} 글로벌 스포츠 그룹 & MLB 지분 인수 (야구계 거물)`);
                 }
             }
 
@@ -3599,6 +3754,7 @@
             const hasAnalyst = owned.includes('analyst');
             const hasNightCage = owned.includes('night_cage');
             if (hasNightCage) statGainMult *= 1.08;
+            if (owned.includes('private_dome')) statGainMult *= 1.10;
 
             const isTwoWay = gameState.position === 'twoway';
             const twoWayLoadMult = isTwoWay ? (hasBadge('unicorn') ? 1.05 : 1.32) : 1.0;
@@ -3716,8 +3872,12 @@
 
             let tempMod = postCondEff.statMod;
             if (league === 'MLB' && gameState.mlbAdaptationHalves > 0) {
-                tempMod -= 5;
-                if (reachedAllStarBreak) gameState.mlbAdaptationHalves = 0;
+                tempMod -= (gameState.mlbAdaptationHalves >= 2 ? 7 : 3);
+                if (reachedAllStarBreak && gameState.mlbAdaptationHalves >= 2) {
+                    gameState.mlbAdaptationHalves = 1;
+                } else if (reachedSeasonEnd) {
+                    gameState.mlbAdaptationHalves = 0;
+                }
             }
             if (traitId === 'slow_starter') {
                 tempMod += isFirstHalf ? -4 : 6;
@@ -4457,21 +4617,47 @@
                 }
             }
 
-            seasonAwards.forEach(a => gameState.awards.push(a));
-
             const completedSeasons = gameState.careerHistory.length;
             const lastSeasonRec = gameState.careerHistory[completedSeasons - 1];
+
+            // 🏆 KBO 한국시리즈 / MLB 월드시리즈 리그 우승 판정
+            const mvpBoost = seasonAwards.some(a => a.includes('MVP') || a.includes('사이영상')) ? 0.06 : 0;
+            const perfChampBonus = clamp((perfScore - 75) * 0.0022, 0, 0.19);
+            const champProb = clamp(0.09 + perfChampBonus + mvpBoost, 0.05, 0.34);
+            const wonChampionship = Math.random() < champProb;
+
+            if (wonChampionship) {
+                const champTitle = league === 'MLB'
+                    ? `${gameState.year} MLB 월드시리즈 우승 🏆`
+                    : `${gameState.year} KBO 한국시리즈 우승 🏆`;
+                seasonAwards.unshift(champTitle);
+                if (lastSeasonRec) lastSeasonRec.isChampion = true;
+                gameState.popularity = clamp((gameState.popularity || 25) + 12, 0, 100);
+                gameState.managerTrust = clamp((gameState.managerTrust || 55) + 10, 0, 100);
+                addLog(
+                    `🎉🏆 [${league === 'MLB' ? '월드시리즈 우승!' : '한국시리즈 통합 우승!'}] ${gameState.team} 정상 등극!`,
+                    `${gameState.name} 선수가 ${gameState.year}시즌 ${gameState.team}의 역사적인 ${league === 'MLB' ? '월드시리즈 우승 반지' : 'KBO 한국시리즈 우승 트로피'}를 들어 올렸습니다!`,
+                    'award'
+                );
+            }
+
+            seasonAwards.forEach(a => gameState.awards.push(a));
+
             const isEligibleFA = (completedSeasons === 8 || (completedSeasons > 8 && (completedSeasons - 8) % 4 === 0)) && gameState.age < 40;
+            const pendingTransfer = gameState.pendingMlbTransfer;
 
             let nextAge = gameState.age + 1;
             const willRetire = nextAge >= 41 || (nextAge >= 38 && perfScore < 45);
 
-            // 연봉 협상 미리 계산 (FA/은퇴가 아닌 경우)
+            // 연봉 협상 미리 계산 (예정된 MLB 이적 / FA / 은퇴 분기)
             let salarySummaryText = '';
             let afterRecapAction = null;
+            let nextBtnText = `${gameState.year + 1}시즌 개막 준비하기`;
 
             if (willRetire) {
                 salarySummaryText = '현역 은퇴 심사 대상';
+                nextBtnText = '현역 은퇴식 & 명예의 전당 투표 진행';
+                gameState.pendingMlbTransfer = null;
                 afterRecapAction = () => {
                     gameState.age = nextAge;
                     gameState.year += 1;
@@ -4479,8 +4665,16 @@
                     gameState.currentSeason = createEmptySeasonRecord(gameState.position, league);
                     retirePlayer(nextAge >= 41 ? '41세 최고령 현역 마감 (전설의 은퇴)' : '노쇠화로 인한 명예로운 현역 은퇴');
                 };
+            } else if (pendingTransfer) {
+                const totalStr = pendingTransfer.totalValueUsd ? formatUsdWithKrw(pendingTransfer.totalValueUsd) : formatMoney(pendingTransfer.totalValue);
+                salarySummaryText = `🇺🇸 MLB 포스팅 이적 확정: ${pendingTransfer.team} (${pendingTransfer.years}년 총액 ${totalStr})`;
+                nextBtnText = `🇺🇸 ${pendingTransfer.team} 입단 & 다음 시즌 개막 준비`;
+                afterRecapAction = () => {
+                    applyMlbTransferOffer(pendingTransfer, true);
+                };
             } else if (isEligibleFA) {
                 salarySummaryText = `생애 ${(gameState.faCount || 0) + 1}번째 FA 자격 취득 (스토브리그 시장 오픈)`;
+                nextBtnText = 'FA 영입 제안서 확인하기';
                 afterRecapAction = () => {
                     addLog(
                         `✍️ ${gameState.year}시즌 종료 · 생애 ${(gameState.faCount || 0) + 1}번째 FA 자격 취득!`,
@@ -4507,6 +4701,7 @@
                     else salaryChangeRate = -0.10;
 
                     if (seasonAwards.some(a => a.includes('MVP') || a.includes('사이영상'))) salaryChangeRate += 0.30;
+                    if (wonChampionship) salaryChangeRate += 0.12;
                     newSalary = Math.max(3000, Math.round((prevSalary * (1 + salaryChangeRate)) / 500) * 500);
                 }
 
@@ -4533,7 +4728,7 @@
                 };
             }
 
-            openSeasonRecapModal({
+            const recapPayload = {
                 year: gameState.year,
                 age: gameState.age,
                 league,
@@ -4543,8 +4738,16 @@
                 seasonAwards,
                 badgeLogs,
                 salarySummaryText,
-                nextButtonLabel: willRetire ? '현역 은퇴식 & 명예의 전당 투표 진행' : isEligibleFA ? 'FA 영입 제안서 확인하기' : `${gameState.year + 1}시즌 개막 준비하기`
-            }, afterRecapAction);
+                nextButtonLabel: nextBtnText
+            };
+
+            if (wonChampionship) {
+                openChampionshipFanfareModal(recapPayload, () => {
+                    openSeasonRecapModal(recapPayload, afterRecapAction);
+                });
+            } else {
+                openSeasonRecapModal(recapPayload, afterRecapAction);
+            }
         }
 
         let pendingSeasonRecapCallback = null;
@@ -4688,18 +4891,166 @@
             }
         }
 
+        let pendingChampCallback = null;
+        let champConfettiRaf = null;
+
+        function playChampionshipFanfareSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const notes = [
+                    { f: 523.25, t: 0.00, d: 0.14 },
+                    { f: 659.25, t: 0.13, d: 0.14 },
+                    { f: 783.99, t: 0.26, d: 0.14 },
+                    { f: 1046.5, t: 0.40, d: 0.42 },
+                    { f: 783.99, t: 0.56, d: 0.12 },
+                    { f: 1046.5, t: 0.70, d: 0.55 }
+                ];
+                notes.forEach(n => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, ctx.currentTime + n.t);
+                    gain.gain.setValueAtTime(0.001, ctx.currentTime + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.14, ctx.currentTime + n.t + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + n.t);
+                    osc.stop(ctx.currentTime + n.t + n.d + 0.02);
+                });
+            } catch (e) {}
+        }
+
+        function startChampConfetti() {
+            const canvas = document.getElementById('champ-confetti-canvas');
+            if (!canvas) return;
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            const ctx = canvas.getContext('2d');
+            const colors = ['#fbbf24', '#34d399', '#38bdf8', '#fb7185', '#a78bfa', '#ffffff', '#f97316'];
+            const particles = Array.from({ length: 130 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                w: 6 + Math.random() * 8,
+                h: 4 + Math.random() * 6,
+                vx: (Math.random() - 0.5) * 3.5,
+                vy: 2.5 + Math.random() * 4.5,
+                rot: Math.random() * 360,
+                vrot: (Math.random() - 0.5) * 10,
+                color: colors[Math.floor(Math.random() * colors.length)]
+            }));
+
+            const loop = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.rot += p.vrot;
+                    if (p.y > canvas.height + 20) {
+                        p.y = -15;
+                        p.x = Math.random() * canvas.width;
+                    }
+                    ctx.save();
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate((p.rot * Math.PI) / 180);
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    ctx.restore();
+                });
+                champConfettiRaf = requestAnimationFrame(loop);
+            };
+            if (champConfettiRaf) cancelAnimationFrame(champConfettiRaf);
+            loop();
+        }
+
+        function openChampionshipFanfareModal(recapInfo, onDone) {
+            pendingChampCallback = onDone;
+            const isMlb = recapInfo.league === 'MLB';
+            const totalRings = (gameState.awards || []).filter(a => a.includes('우승')).length;
+            const r = recapInfo.record;
+
+            document.getElementById('champ-modal-league-tag').textContent = isMlb
+                ? `🇺🇸 ${recapInfo.year} MLB WORLD SERIES CHAMPIONS`
+                : `🇰🇷 ${recapInfo.year} KBO KOREAN SERIES CHAMPIONS`;
+            document.getElementById('champ-modal-title').textContent = isMlb
+                ? `🎊 ${recapInfo.year} MLB 월드시리즈 우승!`
+                : `🎊 ${recapInfo.year} KBO 한국시리즈 통합 우승!`;
+            document.getElementById('champ-modal-subtitle').textContent =
+                `${recapInfo.team} · ${gameState.name} 통산 ${totalRings}번째 우승 반지 획득!`;
+            document.getElementById('champ-modal-avatar').innerHTML =
+                generateCharacterSVG(gameState.appearance, gameState.position, recapInfo.team);
+
+            let statLine = '';
+            if (gameState.position === 'twoway') {
+                statLine = `타격 ${r.batting.avg} · ${r.batting.hr}홈런 · ${r.batting.rbi}타점<br>투구 ERA ${r.pitching.era} · ${r.pitching.wins}승 · ${r.pitching.so}탈삼진`;
+            } else if (gameState.position === 'batter') {
+                statLine = `타율 ${r.avg} · ${r.hr}홈런 · ${r.rbi}타점 · OPS ${r.ops} (WAR ${r.war})`;
+            } else {
+                statLine = `ERA ${r.era} · ${r.wins}승 ${r.losses}패 · ${r.so}탈삼진 · WHIP ${r.whip} (WAR ${r.war})`;
+            }
+
+            document.getElementById('champ-modal-stats').innerHTML = `
+                <div class="text-amber-300 font-black text-xs mb-1">✨ 우승 주역 시즌 최종 성적</div>
+                <div class="font-bold text-white">${statLine}</div>
+                <div class="text-[11px] text-emerald-300 mt-2">팬 인기도 +12 · 감독 신뢰도 +10 · 우승 보너스 연봉 반영!</div>
+            `;
+
+            document.getElementById('modal-championship').classList.remove('hidden');
+            startChampConfetti();
+            playChampionshipFanfareSound();
+        }
+
+        function closeChampionshipModal() {
+            document.getElementById('modal-championship').classList.add('hidden');
+            if (champConfettiRaf) {
+                cancelAnimationFrame(champConfettiRaf);
+                champConfettiRaf = null;
+            }
+            if (pendingChampCallback) {
+                const cb = pendingChampCallback;
+                pendingChampCallback = null;
+                cb();
+            }
+        }
+
+        function getPlayerOverall() {
+            if (!gameState || !gameState.stats) return 0;
+            const s = gameState.stats;
+            if (gameState.position === 'twoway') {
+                const batOvr = (Number(s.contact || 0) + Number(s.power || 0) + Number(s.speed || 0) + Number(s.defense || 0) + Number(s.eye || 0)) / 5;
+                const pitOvr = (Number(s.velocity || 0) + Number(s.control || 0) + Number(s.breaking || 0) + Number(s.stamina || 0)) / 4;
+                return round1((batOvr + pitOvr) / 2);
+            }
+            const ovrValues = Object.values(s).map(Number);
+            return ovrValues.length > 0 ? round1(ovrValues.reduce((a, b) => a + b, 0) / ovrValues.length) : 0;
+        }
+
+        function hasCurrentSeasonStarted() {
+            if (!gameState || !gameState.currentSeason) return false;
+            if ((gameState.week || 1) > 1) return true;
+            if (gameState.position === 'twoway') {
+                return (gameState.currentSeason.batting.g || 0) > 0 || (gameState.currentSeason.pitching.g || 0) > 0;
+            }
+            return (gameState.currentSeason.g || 0) > 0;
+        }
+
         function canApplyMlbPosting() {
             if (!gameState) return false;
             if ((gameState.league || 'KBO') !== 'KBO') return false;
+            if (gameState.pendingMlbTransfer) return false;
             const kboSeasons = gameState.careerHistory.filter(r => (r.league || 'KBO') === 'KBO').length;
-            const ovrValues = Object.values(gameState.stats).map(Number);
-            const ovr = round1(ovrValues.reduce((a, b) => a + b, 0) / ovrValues.length);
-            return kboSeasons >= 7 && ovr >= 76 && gameState.age <= 35;
+            const ovr = getPlayerOverall();
+            const minOvr = gameState.position === 'twoway' ? 70 : 76;
+            // FA가 아닌 다년/일반 계약 중이어도 KBO 7시즌 이상 + 기준 OVR(이도류 70 / 일반 76) 충족 시 포스팅 신청 가능
+            return kboSeasons >= 7 && ovr >= minOvr && gameState.age <= 35;
         }
 
         function openMlbPostingModal() {
             if (!canApplyMlbPosting()) {
-                showToast('KBO 7시즌 이상 활약 및 종합 OVR 76 이상이어야 MLB 포스팅 신청이 가능합니다.', 'error');
+                const minOvr = gameState.position === 'twoway' ? 70 : 76;
+                showToast(`KBO 7시즌 이상 활약 및 종합 OVR ${minOvr} 이상이어야 MLB 포스팅 신청이 가능합니다.`, 'error');
                 return;
             }
             openFAMarketModal(115, gameState.awards, true);
@@ -4725,6 +5076,27 @@
             gameState.week = 1;
             gameState.half = 1;
             gameState.seasonPurchasedItems = [];
+
+            // 초호화 자산(빌딩·돔구장·프로야구단 등) 연간 수익 정산
+            const ownedAssets = gameState.purchasedItems || [];
+            let passiveIncomeTotal = 0;
+            const incomeParts = [];
+            SALARY_STORE_ITEMS.forEach(it => {
+                if (it.annualIncome && ownedAssets.includes(it.id)) {
+                    passiveIncomeTotal += it.annualIncome;
+                    incomeParts.push(`${it.name} +${formatMoney(it.annualIncome)}`);
+                }
+            });
+            if (passiveIncomeTotal > 0) {
+                gameState.balance = (gameState.balance || 0) + passiveIncomeTotal;
+                gameState.totalSalary = (gameState.totalSalary || 0) + passiveIncomeTotal;
+                addLog(
+                    `💎 ${gameState.year}시즌 보유 자산 연간 배당·임대 수익 입금!`,
+                    `총 <strong class="text-amber-400">+${formatMoney(passiveIncomeTotal)}</strong> 입금 완료 (${incomeParts.join(' · ')})`,
+                    'award'
+                );
+            }
+
             gameState.currentSeason = createEmptySeasonRecord(
                 gameState.position,
                 gameState.league || 'KBO',
@@ -4924,8 +5296,7 @@
             if (closeBtn) closeBtn.classList.toggle('hidden', !isPostingOnly);
 
             const curLeague = gameState.league || 'KBO';
-            const ovrValues = Object.values(gameState.stats).map(Number);
-            const ovr = round1(ovrValues.reduce((a, b) => a + b, 0) / ovrValues.length);
+            const ovr = getPlayerOverall();
             const isSuperstar = ovr >= 84 || perfScore >= 115 || seasonAwards.some(a => a.includes('MVP') || a.includes('사이영상'));
             const isAllstar = ovr >= 74 || perfScore >= 85;
 
@@ -4940,21 +5311,31 @@
             const buildMlbOfferNumbers = (multBoost = 1.0) => {
                 const yrs = gameState.age >= 35 ? 2 : (ovr >= 88 && gameState.age <= 30) ? 7 : isSuperstar ? 6 : isAllstar ? 5 : 4;
                 let aavUsd = 1500000; // 기본 백업/유틸 $1.5M
-                if (ovr >= 90 || perfScore >= 135) aavUsd = Math.round((32000000 + (ovr - 90) * 2500000) * multBoost / 500000) * 500000;
-                else if (ovr >= 84 || isSuperstar) aavUsd = Math.round((20000000 + (ovr - 84) * 1800000) * multBoost / 500000) * 500000;
-                else if (ovr >= 78 || isAllstar) aavUsd = Math.round((11000000 + (ovr - 78) * 1400000) * multBoost / 250000) * 250000;
-                else aavUsd = Math.round(Math.max(780000, (4500000 + (ovr - 72) * 900000) * multBoost) / 100000) * 100000;
+                if (ovr >= 90 || perfScore >= 135) {
+                    const baseTier = ovr >= 90 ? 32000000 : 24000000;
+                    aavUsd = Math.round((baseTier + Math.max(0, ovr - 90) * 2500000) * multBoost / 500000) * 500000;
+                } else if (ovr >= 84 || isSuperstar) {
+                    const baseTier = ovr >= 84 ? 20000000 : (ovr >= 78 ? 14000000 : 9500000);
+                    aavUsd = Math.round((baseTier + Math.max(0, ovr - 84) * 1800000) * multBoost / 500000) * 500000;
+                } else if (ovr >= 78 || isAllstar) {
+                    const baseTier = ovr >= 78 ? 11000000 : 7500000;
+                    aavUsd = Math.round((baseTier + Math.max(0, ovr - 78) * 1400000) * multBoost / 250000) * 250000;
+                } else {
+                    aavUsd = Math.round(Math.max(780000, (4500000 + Math.max(0, ovr - 70) * 900000) * multBoost) / 100000) * 100000;
+                }
 
-                const bonusUsd = Math.round((aavUsd * yrs * 0.25) / 250000) * 250000;
+                // 어떠한 경우에도 MLB 최저 연봉($780,000) 미만 또는 음수가 되지 않도록 하한선 보장
+                aavUsd = Math.max(780000, aavUsd);
+                const bonusUsd = Math.max(250000, Math.round((aavUsd * yrs * 0.25) / 250000) * 250000);
                 const totalUsd = bonusUsd + (aavUsd * yrs);
                 return {
                     years: yrs,
                     signingBonusUsd: bonusUsd,
                     annualSalaryUsd: aavUsd,
                     totalValueUsd: totalUsd,
-                    signingBonus: Math.round((bonusUsd * USD_TO_KRW) / 10000),
-                    annualSalary: Math.round((aavUsd * USD_TO_KRW) / 10000),
-                    totalValue: Math.round((totalUsd * USD_TO_KRW) / 10000)
+                    signingBonus: Math.max(1000, Math.round((bonusUsd * USD_TO_KRW) / 10000)),
+                    annualSalary: Math.max(10000, Math.round((aavUsd * USD_TO_KRW) / 10000)),
+                    totalValue: Math.max(10000, Math.round((totalUsd * USD_TO_KRW) / 10000))
                 };
             };
 
@@ -5024,7 +5405,7 @@
             }
 
             // 3. 해외 리그 오퍼 (KBO 소속이면 MLB 포스팅/FA 오퍼 2~3개, MLB 소속이면 KBO 금의환향 오퍼 1개)
-            if (curLeague === 'KBO' && (isPostingOnly || ovr >= 75)) {
+            if (curLeague === 'KBO' && (isPostingOnly || ovr >= (gameState.position === 'twoway' ? 70 : 75))) {
                 const mlbSuitors = [...MLB_TEAMS].sort(() => Math.random() - 0.5).slice(0, isPostingOnly ? 3 : 2);
                 const mlbPitches = [
                     '🇺🇸 빅리그 주전 보장 · 2026 MLB 표준 초대형 다년 계약 & 전담 통역 지원',
@@ -5141,10 +5522,7 @@
             document.getElementById('modal-fa').classList.remove('hidden');
         }
 
-        function signFAContract(offerId) {
-            const offer = currentFAOffers.find(o => o.id === offerId);
-            if (!offer) return;
-
+        function applyMlbTransferOffer(offer, goNextSeason = true) {
             const prevTeam = gameState.team;
             const prevLeague = gameState.league || 'KBO';
             const movedTeam = prevTeam !== offer.team || prevLeague !== offer.targetLeague;
@@ -5152,6 +5530,7 @@
 
             gameState.league = offer.targetLeague;
             gameState.team = offer.team;
+            gameState.pendingMlbTransfer = null;
             if (!gameState.teamsHistory) gameState.teamsHistory = [`${prevTeam} (${prevLeague})`];
             const histLabel = `${offer.team} (${offer.targetLeague})`;
             if (movedTeam && gameState.teamsHistory[gameState.teamsHistory.length - 1] !== histLabel) {
@@ -5159,19 +5538,22 @@
             }
 
             if (enteredMlb) {
-                gameState.mlbAdaptationHalves = 1; // MLB 진출 첫 반시즌 적응기 디버프 부여
+                gameState.mlbAdaptationHalves = 2; // MLB 첫 시즌(전반기 -7, 후반기 -3) 2단계 적응기 적용
             }
 
             gameState.faCount = (gameState.faCount || 0) + 1;
             gameState.faContractYearsLeft = Math.max(0, offer.years - 1);
-            gameState.salary = offer.annualSalary;
-            gameState.salaryUsd = offer.targetLeague === 'MLB' ? (offer.annualSalaryUsd || null) : null;
-            gameState.totalSalary += (offer.signingBonus + offer.annualSalary); gameState.balance = (gameState.balance || 0) + (offer.signingBonus + offer.annualSalary);
+            const safeAnnualSalary = Math.max(3000, Number(offer.annualSalary) || 3000);
+            const safeSigningBonus = Math.max(0, Number(offer.signingBonus) || 0);
+            const safeAnnualUsd = offer.targetLeague === 'MLB'
+                ? Math.max(780000, Number(offer.annualSalaryUsd) || Math.round((safeAnnualSalary * 10000) / USD_TO_KRW))
+                : null;
+            gameState.salary = safeAnnualSalary;
+            gameState.salaryUsd = safeAnnualUsd;
+            gameState.totalSalary = Math.max(0, Number(gameState.totalSalary) || 0) + safeSigningBonus + safeAnnualSalary;
+            gameState.balance = Math.max(0, Number(gameState.balance) || 0) + safeSigningBonus + safeAnnualSalary;
 
-            // MLB 로스터로 즉시 전환
             gameState.aiLeague = generateAILeagueRosters(offer.team, offer.targetLeague);
-
-            document.getElementById('modal-fa').classList.add('hidden');
 
             const isMlb = offer.targetLeague === 'MLB';
             const totalStr = isMlb && offer.totalValueUsd ? formatUsdWithKrw(offer.totalValueUsd) : formatMoney(offer.totalValue);
@@ -5186,12 +5568,16 @@
 
             addLog(
                 headline,
-                `계약 조건: 계약금 ${bonusStr} + 연봉 ${annualStr} (${offer.years}년 보장)${enteredMlb ? '<br>🇺🇸 최고 무대 MLB에 입성했습니다! 첫 반시즌 동안은 환경 적응기가 적용되지만, 성장 효율이 +22% 상승하고 명예의 전당 점수가 1.5배로 인정됩니다!' : ''}`,
+                `계약 조건: 계약금 ${bonusStr} + 연봉 ${annualStr} (${offer.years}년 보장)${enteredMlb ? '<br>🇺🇸 최고 무대 MLB에 입성했습니다! 첫 시즌 동안은 2단계 환경 적응기(전반기 -7, 후반기 -3)가 적용되지만, 성장 효율이 +22% 상승하고 명예의 전당 점수가 1.5배로 인정됩니다!' : ''}`,
                 'award'
             );
 
-            if (faModalIsOptional) {
-                // 시즌 중이 아닌 포스팅 버튼 클릭으로 진출한 경우 다음 시즌으로 바로 전환하지 않고 현재 상태 갱신
+            if (goNextSeason) {
+                advanceToNextSeason(enteredMlb
+                    ? `🇺🇸 ${offer.team} 메이저리그 진출 확정! (${offer.years}년 총액 ${formatMoney(offer.totalValue)})`
+                    : `✍️ ${offer.team} 계약 완료! (${offer.years}년 총액 ${formatMoney(offer.totalValue)})`
+                );
+            } else {
                 gameState.currentSeason = createEmptySeasonRecord(
                     gameState.position,
                     offer.targetLeague,
@@ -5200,12 +5586,31 @@
                 saveGame();
                 updateDashboardUI();
                 showToast(`🇺🇸 ${offer.team} 입단 완료! 이제 메이저리그 무대에서 활약합니다!`, 'success');
-            } else {
-                advanceToNextSeason(enteredMlb
-                    ? `🇺🇸 ${offer.team} 메이저리그 진출 확정! (${offer.years}년 총액 ${formatMoney(offer.totalValue)})`
-                    : `✍️ ${offer.team} 계약 완료! (${offer.years}년 총액 ${formatMoney(offer.totalValue)})`
-                );
             }
+        }
+
+        function signFAContract(offerId) {
+            const offer = currentFAOffers.find(o => o.id === offerId);
+            if (!offer) return;
+
+            document.getElementById('modal-fa').classList.add('hidden');
+
+            // 시즌 진행 중 포스팅 신청을 통해 MLB 오퍼를 수락한 경우: 현재 시즌을 마친 뒤 다음 시즌에 이적
+            if (faModalIsOptional && offer.targetLeague === 'MLB' && hasCurrentSeasonStarted()) {
+                gameState.pendingMlbTransfer = { ...offer };
+                const totalStr = offer.totalValueUsd ? formatUsdWithKrw(offer.totalValueUsd) : formatMoney(offer.totalValue);
+                addLog(
+                    `✈️ [포스팅 사전 합의] ${gameState.name}, 시즌 종료 후 ${offer.team} (MLB) 합류 확정!`,
+                    `계약 규모: ${offer.years}년 총액 ${totalStr} · 현재 진행 중인 ${gameState.year}시즌을 ${gameState.team}에서 완주한 뒤, ${gameState.year + 1}시즌부터 메이저리그에 합류합니다.`,
+                    'award'
+                );
+                saveGame();
+                updateDashboardUI();
+                showToast(`✈️ ${offer.team} 포스팅 합의 완료! 현재 시즌 종료 후 다음 시즌부터 합류합니다.`, 'success');
+                return;
+            }
+
+            applyMlbTransferOffer(offer, !faModalIsOptional);
         }
 
         // ==========================================
@@ -5221,7 +5626,8 @@
 
         function calculateHofBaseVotePercent(state) {
             const split = getSplitLeagueRecords(state, false);
-            let hofScore = state.awards.length * 10;
+            const champRings = (state.awards || []).filter(a => a.includes('우승')).length;
+            let hofScore = (state.awards.length * 10) + (champRings * 8);
 
             if (state.position === 'twoway') {
                 const batSplit = getSplitLeagueRecords(state, false, 'batter');
@@ -5263,6 +5669,10 @@
             const ownedItems = state.purchasedItems || [];
             if (ownedItems.includes('youth_foundation')) hofScore += 10;
             if (ownedItems.includes('academy_owner')) hofScore += 12;
+            if (ownedItems.includes('baseball_school')) hofScore += 15;
+            if (ownedItems.includes('private_dome')) hofScore += 18;
+            if (ownedItems.includes('kbo_team_owner')) hofScore += 25;
+            if (ownedItems.includes('mlb_group_owner')) hofScore += 30;
 
             // HOF Score를 현실적인 득표율(1.0% ~ 98.8%)로 매핑
             let votePct = 0;
@@ -5274,6 +5684,144 @@
 
             votePct = clamp(Number((votePct + (Math.random() * 4 - 2)).toFixed(1)), 1.2, 98.8);
             return { hofScore: Math.round(hofScore), votePct };
+        }
+
+        function aggregateCareerAwards(awardsList) {
+            const counts = new Map();
+            (awardsList || []).forEach(raw => {
+                if (!raw) return;
+                let cleaned = String(raw).trim();
+                // 연도 제거 (예: "2028 KBO 정규시즌 MVP" -> "KBO 정규시즌 MVP")
+                cleaned = cleaned.replace(/^\d{4}\s+/, '');
+                // 수치/부가 설명 괄호 제거 (예: "(.341)", "(42홈런)", "(만장일치급)")
+                cleaned = cleaned.replace(/\s*\([^)]*(?:\d|만장일치)[^)]*\)/g, '').trim();
+                if (!cleaned) return;
+                counts.set(cleaned, (counts.get(cleaned) || 0) + 1);
+            });
+
+            const getPriority = (title) => {
+                if (title.includes('월드시리즈 우승')) return 1;
+                if (title.includes('한국시리즈 우승') || title.includes('우승')) return 2;
+                if (title.includes('MVP') || title.includes('사이영상')) return 3;
+                if (title.includes('플래티넘글러브')) return 4;
+                if (title.includes('골든글러브') || title.includes('골드글러브') || title.includes('실버슬러거') || title.includes('올-MLB') || title.includes('수비상')) return 5;
+                if (title.includes('올스타')) return 6;
+                if (title.includes('신인왕')) return 7;
+                if (title.includes('타격왕') || title.includes('홈런왕') || title.includes('타점왕') || title.includes('도루왕') || title.includes('다승왕') || title.includes('탈삼진왕') || title.includes('ERA 1위') || title.includes('OPS 1위')) return 8;
+                return 9;
+            };
+
+            const getIcon = (title) => {
+                if (title.includes('우승')) return '🏆';
+                if (title.includes('MVP') || title.includes('사이영상')) return '👑';
+                if (title.includes('플래티넘')) return '💎';
+                if (title.includes('골든글러브') || title.includes('골드글러브') || title.includes('실버슬러거') || title.includes('수비상')) return '🧤';
+                if (title.includes('올스타')) return '🌟';
+                if (title.includes('신인왕')) return '🌱';
+                return '🏅';
+            };
+
+            return Array.from(counts.entries())
+                .map(([title, count]) => ({ title, count, priority: getPriority(title), icon: getIcon(title) }))
+                .sort((a, b) => (a.priority - b.priority) || (b.count - a.count) || a.title.localeCompare(b.title, 'ko'));
+        }
+
+        function toggleCreditsPause() {
+            const track = document.getElementById('retire-credits-track');
+            const btn = document.getElementById('btn-credits-pause');
+            if (!track || !btn) return;
+            const paused = track.classList.toggle('paused');
+            btn.innerHTML = paused
+                ? '<i class="fa-solid fa-play mr-1"></i>크레딧 재생'
+                : '<i class="fa-solid fa-pause mr-1"></i>일시정지';
+        }
+
+        function toggleCreditsViewMode() {
+            const rollView = document.getElementById('retire-credits-roll-view');
+            const listView = document.getElementById('retire-credits-static-view');
+            const btn = document.getElementById('btn-credits-mode');
+            if (!rollView || !listView || !btn) return;
+            const showingStatic = !listView.classList.contains('hidden');
+            if (showingStatic) {
+                listView.classList.add('hidden');
+                rollView.classList.remove('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-list mr-1"></i>전체 한눈에 보기';
+            } else {
+                rollView.classList.add('hidden');
+                listView.classList.remove('hidden');
+                btn.innerHTML = '<i class="fa-solid fa-film mr-1"></i>크레딧 롤 보기';
+            }
+        }
+
+        function renderCareerAwardsCreditsHTML(awardsList, playerName) {
+            const agg = aggregateCareerAwards(awardsList);
+            if (agg.length === 0) {
+                return `
+                    <div class="bg-slate-950/90 border border-slate-800 rounded-2xl p-5 text-center">
+                        <div class="text-xs font-black tracking-widest text-amber-400 uppercase mb-1">🎬 CAREER CREDITS</div>
+                        <div class="text-sm text-slate-400">주요 수상 기록이 없습니다. 하지만 그라운드 위에서 쏟은 땀은 영원히 기억됩니다.</div>
+                    </div>
+                `;
+            }
+
+            const totalAwardCount = agg.reduce((acc, a) => acc + a.count, 0);
+            const durationSec = Math.max(12, Math.min(34, agg.length * 2.4 + 6));
+
+            const creditRowsHtml = agg.map(item => `
+                <div class="py-2.5 px-4 flex items-center justify-between gap-4 border-b border-amber-500/10 max-w-md mx-auto">
+                    <div class="text-left flex items-center gap-2 min-w-0">
+                        <span class="text-base shrink-0">${item.icon}</span>
+                        <span class="font-bold text-sm sm:text-base text-slate-100 truncate">${item.title}</span>
+                    </div>
+                    <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-300 font-black text-xs sm:text-sm">
+                        ${item.count}회 수상
+                    </span>
+                </div>
+            `).join('');
+
+            const staticGridHtml = agg.map(item => `
+                <div class="bg-slate-900/90 border border-amber-500/25 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-bold text-slate-100 truncate">${item.icon} ${item.title}</span>
+                    <span class="shrink-0 px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-300 font-black text-xs">${item.count}회 수상</span>
+                </div>
+            `).join('');
+
+            return `
+                <div class="bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 border-2 border-amber-500/40 rounded-2xl overflow-hidden shadow-2xl">
+                    <div class="px-4 py-3 bg-slate-950/90 border-b border-amber-500/25 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black tracking-wider">🎬 ENDING CREDITS</span>
+                            <span class="text-xs font-black text-white">커리어 수상 실적 <span class="text-amber-400">(총 ${totalAwardCount}회)</span></span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="btn-credits-pause" onclick="toggleCreditsPause()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 transition">
+                                <i class="fa-solid fa-pause mr-1"></i>일시정지
+                            </button>
+                            <button type="button" id="btn-credits-mode" onclick="toggleCreditsViewMode()" class="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] font-bold text-amber-300 transition">
+                                <i class="fa-solid fa-list mr-1"></i>전체 한눈에 보기
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 영화 엔딩 크레딧 롤 영역 (마우스 올리면 자동 일시정지) -->
+                    <div id="retire-credits-roll-view" class="credits-stage relative h-56 overflow-hidden select-none">
+                        <div class="pointer-events-none absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-slate-950 to-transparent z-10"></div>
+                        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-slate-950 to-transparent z-10"></div>
+                        <div id="retire-credits-track" class="credits-roll-track text-center px-4 py-4" style="--credits-duration: ${durationSec}s;">
+                            <div class="text-[11px] tracking-[0.28em] text-amber-400/90 font-bold uppercase mb-1">A BASEBALL LEGEND</div>
+                            <div class="text-xl sm:text-2xl font-black text-white tracking-wide mb-4">★ ${playerName} ★</div>
+                            <div class="w-16 h-0.5 bg-amber-400/50 mx-auto mb-4"></div>
+                            ${creditRowsHtml}
+                            <div class="mt-6 text-xs tracking-widest text-slate-400 uppercase">— THANK YOU FOR PLAYING —</div>
+                        </div>
+                    </div>
+
+                    <!-- 전체 한눈에 보기 (정적 그리드) -->
+                    <div id="retire-credits-static-view" class="hidden p-4 grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto">
+                        ${staticGridHtml}
+                    </div>
+                </div>
+            `;
         }
 
         function retirePlayer(reason) {
@@ -5429,8 +5977,23 @@
             }
 
             document.getElementById('retire-total-salary').textContent = formatMoney(gameState.totalSalary);
-            document.getElementById('retire-awards-list').textContent =
-                gameState.awards.length > 0 ? gameState.awards.join(' · ') : '수상 기록 없음';
+            const kboRings = (gameState.awards || []).filter(a => a.includes('한국시리즈 우승')).length;
+            const mlbRings = (gameState.awards || []).filter(a => a.includes('월드시리즈 우승')).length;
+            const champSumEl = document.getElementById('retire-champ-summary');
+            if (champSumEl) {
+                if (kboRings + mlbRings > 0) {
+                    const ringBadges = [];
+                    if (kboRings > 0) ringBadges.push(`<span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 font-black text-xs">🏆 KBO 우승 ${kboRings}회</span>`);
+                    if (mlbRings > 0) ringBadges.push(`<span class="px-2.5 py-1 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-300 font-black text-xs">💍 MLB 월드시리즈 ${mlbRings}회</span>`);
+                    champSumEl.innerHTML = `<div class="flex flex-wrap justify-end gap-1.5">${ringBadges.join('')}</div>`;
+                } else {
+                    champSumEl.innerHTML = `<span class="text-xs text-slate-500">리그 우승 기록 없음</span>`;
+                }
+            }
+            const creditsBox = document.getElementById('retire-awards-credits-box');
+            if (creditsBox) {
+                creditsBox.innerHTML = renderCareerAwardsCreditsHTML(gameState.awards || [], gameState.name);
+            }
 
             // 기자단 명예의 전당(HOF) 75% 개표 시뮬레이션 시작
             const { hofScore, votePct } = calculateHofBaseVotePercent(gameState);
@@ -5690,8 +6253,20 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     ${hallOfFame.map(p => {
                         const isBat = p.position === 'batter';
+                        const isTwoWay = p.position === 'twoway';
                         let summaryHtml = '';
-                        if (isBat) {
+                        if (isTwoWay) {
+                            const bTot = calcBatterMetrics(aggregateBatterRecords(getSplitLeagueRecords(p, false, 'batter').all));
+                            const pTot = calcPitcherMetrics(aggregatePitcherRecords(getSplitLeagueRecords(p, false, 'pitcher').all));
+                            summaryHtml = `
+                                <div class="grid grid-cols-4 gap-1.5 text-center bg-slate-950/90 p-2.5 rounded-xl border border-amber-500/30 text-xs">
+                                    <div><span class="text-[10px] text-slate-400 block">타율/홈런</span><strong class="text-emerald-400">${bTot.avg} · ${bTot.hr}HR</strong></div>
+                                    <div><span class="text-[10px] text-slate-400 block">타점/OPS</span><strong class="text-amber-300">${bTot.rbi} · ${bTot.ops}</strong></div>
+                                    <div><span class="text-[10px] text-slate-400 block">ERA/승패</span><strong class="text-sky-400">${pTot.era} · ${pTot.wins}승</strong></div>
+                                    <div><span class="text-[10px] text-slate-400 block">삼진/합산WAR</span><strong class="text-rose-400">${pTot.so}K · ${(bTot.warNum + pTot.warNum).toFixed(1)}</strong></div>
+                                </div>
+                            `;
+                        } else if (isBat) {
                             const tot = calcBatterMetrics(aggregateBatterRecords(p.careerHistory));
                             summaryHtml = `
                                 <div class="grid grid-cols-4 gap-1.5 text-center bg-slate-950/90 p-2.5 rounded-xl border border-slate-800/80 text-xs">
@@ -5742,101 +6317,274 @@
             `;
         }
 
-        function renderHofDetailView(id) {
+        function renderHofDetailView(id, leagueFilter = 'all') {
             const p = hallOfFame.find(item => item.id === id);
             if (!p) return;
             const area = document.getElementById('hof-content-area');
             const isBat = p.position === 'batter';
+            const isTwoWay = p.position === 'twoway';
 
-            let tableHead = '';
-            let tableRows = '';
-            if (isBat) {
-                tableHead = `
-                    <tr>
-                        <th class="py-2 px-2">연도(나이)</th>
-                        <th class="py-2 px-2">리그</th>
-                        <th class="py-2 px-2">경기</th>
-                        <th class="py-2 px-2">타석</th>
-                        <th class="py-2 px-2">안타</th>
-                        <th class="py-2 px-2">홈런</th>
-                        <th class="py-2 px-2">타점</th>
-                        <th class="py-2 px-2">도루</th>
-                        <th class="py-2 px-2 text-emerald-400">타율</th>
-                        <th class="py-2 px-2 text-amber-400">OPS</th>
-                        <th class="py-2 px-2 text-rose-400">wRC+</th>
+            const allBatSplit = getSplitLeagueRecords(p, false, 'batter');
+            const allPitSplit = getSplitLeagueRecords(p, false, 'pitcher');
+            const refSplit = isTwoWay ? allBatSplit : getSplitLeagueRecords(p, false);
+            const kboCount = refSplit.kboList.length;
+            const mlbCount = refSplit.mlbList.length;
+
+            const filterRecs = (list) => leagueFilter === 'all'
+                ? list
+                : list.filter(r => (r.league || 'KBO') === leagueFilter);
+
+            const filterTabsHtml = `
+                <div class="flex flex-wrap items-center gap-1.5 mb-3">
+                    <button type="button" onclick="renderHofDetailView('${p.id}', 'all')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${leagueFilter === 'all' ? 'bg-amber-400 text-slate-950 shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'}">
+                        🌏 한미 통합 (${refSplit.all.length}시즌)
+                    </button>
+                    <button type="button" onclick="renderHofDetailView('${p.id}', 'KBO')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${leagueFilter === 'KBO' ? 'bg-sky-500 text-slate-950 shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'}">
+                        🇰🇷 KBO 리그 (${kboCount}시즌)
+                    </button>
+                    <button type="button" onclick="renderHofDetailView('${p.id}', 'MLB')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${leagueFilter === 'MLB' ? 'bg-rose-500 text-white shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'}">
+                        🇺🇸 MLB 리그 (${mlbCount}시즌)
+                    </button>
+                </div>
+            `;
+
+            const buildBatSubtotalRow = (label, list, rowCls = 'bg-slate-950 font-black text-white border-t-2 border-slate-700', labelCls = 'text-amber-400') => {
+                if (!list || list.length === 0) return '';
+                const t = calcBatterMetrics(aggregateBatterRecords(list));
+                return `
+                    <tr class="${rowCls}">
+                        <td class="py-2.5 px-2 ${labelCls}" colspan="2">${label} (${list.length}년)</td>
+                        <td class="py-2.5 px-2">${t.g}</td>
+                        <td class="py-2.5 px-2">${t.pa}</td>
+                        <td class="py-2.5 px-2">${t.h}</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.hr}</td>
+                        <td class="py-2.5 px-2">${t.rbi}</td>
+                        <td class="py-2.5 px-2">${t.sb}</td>
+                        <td class="py-2.5 px-2 text-emerald-400">${t.avg}</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.ops}</td>
+                        <td class="py-2.5 px-2 text-rose-400">${t.wrcPlus}</td>
                     </tr>
                 `;
-                tableRows = p.careerHistory.map(r => `
-                    <tr class="hover:bg-slate-800/40">
-                        <td class="py-2 px-2 font-bold">${r.year} (${r.age}세)</td>
-                        <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
-                        <td class="py-2 px-2">${r.g}</td>
-                        <td class="py-2 px-2">${r.pa}</td>
-                        <td class="py-2 px-2">${r.h}</td>
-                        <td class="py-2 px-2 text-amber-300 font-bold">${r.hr}</td>
-                        <td class="py-2 px-2">${r.rbi}</td>
-                        <td class="py-2 px-2">${r.sb}</td>
-                        <td class="py-2 px-2 text-emerald-400 font-bold">${r.avg}</td>
-                        <td class="py-2 px-2 text-amber-400 font-bold">${r.ops}</td>
-                        <td class="py-2 px-2 text-rose-400 font-bold">${r.wrcPlus}</td>
+            };
+
+            const buildPitSubtotalRow = (label, list, rowCls = 'bg-slate-950 font-black text-white border-t-2 border-slate-700', labelCls = 'text-amber-400') => {
+                if (!list || list.length === 0) return '';
+                const t = calcPitcherMetrics(aggregatePitcherRecords(list));
+                return `
+                    <tr class="${rowCls}">
+                        <td class="py-2.5 px-2 ${labelCls}" colspan="2">${label} (${list.length}년)</td>
+                        <td class="py-2.5 px-2">${t.g}</td>
+                        <td class="py-2.5 px-2">${t.ip.toFixed(1)}</td>
+                        <td class="py-2.5 px-2 text-emerald-400">${t.wins}승 ${t.losses}패</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.so}</td>
+                        <td class="py-2.5 px-2 text-sky-400">${t.era}</td>
+                        <td class="py-2.5 px-2 text-emerald-400">${t.whip}</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.k9}</td>
                     </tr>
-                `).join('');
-                const tot = calcBatterMetrics(aggregateBatterRecords(p.careerHistory));
-                tableRows += `
-                    <tr class="bg-slate-950 font-black text-white border-t-2 border-slate-700">
-                        <td class="py-2.5 px-2 text-amber-400" colspan="2">한미 통산 (${p.careerHistory.length}년)</td>
-                        <td class="py-2.5 px-2">${tot.g}</td>
-                        <td class="py-2.5 px-2">${tot.pa}</td>
-                        <td class="py-2.5 px-2">${tot.h}</td>
-                        <td class="py-2.5 px-2 text-amber-400">${tot.hr}</td>
-                        <td class="py-2.5 px-2">${tot.rbi}</td>
-                        <td class="py-2.5 px-2">${tot.sb}</td>
-                        <td class="py-2.5 px-2 text-emerald-400">${tot.avg}</td>
-                        <td class="py-2.5 px-2 text-amber-400">${tot.ops}</td>
-                        <td class="py-2.5 px-2 text-rose-400">${tot.wrcPlus}</td>
-                    </tr>
+                `;
+            };
+
+            const champMark = (r) => r.isChampion ? ' <span title="리그 우승">🏆</span>' : '';
+
+            let tablesSectionHtml = '';
+            if (isTwoWay) {
+                const batRecs = filterRecs(allBatSplit.all);
+                const pitRecs = filterRecs(allPitSplit.all);
+                const bTot = calcBatterMetrics(aggregateBatterRecords(batRecs));
+                const pTot = calcPitcherMetrics(aggregatePitcherRecords(pitRecs));
+
+                const batEmpty = batRecs.length === 0
+                    ? `<tr><td colspan="11" class="py-6 text-slate-500">해당 리그 기록이 없습니다.</td></tr>`
+                    : batRecs.map((r, idx) => {
+                        const rm = r.avg !== undefined ? r : calcBatterMetrics(r, 'DH');
+                        const origHist = (p.careerHistory || []).find(h => h.year === r.year && (h.league || 'KBO') === (r.league || 'KBO'));
+                        const cTag = (origHist && origHist.isChampion) ? ' <span title="리그 우승">🏆</span>' : '';
+                        return `
+                            <tr class="hover:bg-slate-800/40">
+                                <td class="py-2 px-2 font-bold">${r.year}${cTag} (${r.age}세)</td>
+                                <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
+                                <td class="py-2 px-2">${rm.g}</td>
+                                <td class="py-2 px-2">${rm.pa}</td>
+                                <td class="py-2 px-2">${rm.h}</td>
+                                <td class="py-2 px-2 text-amber-300 font-bold">${rm.hr}</td>
+                                <td class="py-2 px-2">${rm.rbi}</td>
+                                <td class="py-2 px-2">${rm.sb}</td>
+                                <td class="py-2 px-2 text-emerald-400 font-bold">${rm.avg}</td>
+                                <td class="py-2 px-2 text-amber-400 font-bold">${rm.ops}</td>
+                                <td class="py-2 px-2 text-rose-400 font-bold">${rm.wrcPlus}</td>
+                            </tr>
+                        `;
+                    }).join('')
+                    + (leagueFilter === 'all' && kboCount > 0 && mlbCount > 0
+                        ? buildBatSubtotalRow('🇰🇷 KBO 타격 통산', allBatSplit.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400')
+                          + buildBatSubtotalRow('🇺🇸 MLB 타격 통산', allBatSplit.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400')
+                        : '')
+                    + buildBatSubtotalRow(leagueFilter === 'all' ? '🌏 한미 타격 통산' : `${leagueFilter} 타격 통산`, batRecs);
+
+                const pitEmpty = pitRecs.length === 0
+                    ? `<tr><td colspan="9" class="py-6 text-slate-500">해당 리그 기록이 없습니다.</td></tr>`
+                    : pitRecs.map(r => {
+                        const rm = r.era !== undefined ? r : calcPitcherMetrics(r);
+                        const origHist = (p.careerHistory || []).find(h => h.year === r.year && (h.league || 'KBO') === (r.league || 'KBO'));
+                        const cTag = (origHist && origHist.isChampion) ? ' <span title="리그 우승">🏆</span>' : '';
+                        return `
+                            <tr class="hover:bg-slate-800/40">
+                                <td class="py-2 px-2 font-bold">${r.year}${cTag} (${r.age}세)</td>
+                                <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
+                                <td class="py-2 px-2">${rm.g}</td>
+                                <td class="py-2 px-2">${Number(rm.ip).toFixed(1)}</td>
+                                <td class="py-2 px-2 font-bold">${rm.wins}승 ${rm.losses}패</td>
+                                <td class="py-2 px-2 text-amber-300 font-bold">${rm.so}</td>
+                                <td class="py-2 px-2 text-sky-400 font-bold">${rm.era}</td>
+                                <td class="py-2 px-2 text-emerald-300">${rm.whip}</td>
+                                <td class="py-2 px-2 text-amber-400">${rm.k9}</td>
+                            </tr>
+                        `;
+                    }).join('')
+                    + (leagueFilter === 'all' && kboCount > 0 && mlbCount > 0
+                        ? buildPitSubtotalRow('🇰🇷 KBO 투구 통산', allPitSplit.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400')
+                          + buildPitSubtotalRow('🇺🇸 MLB 투구 통산', allPitSplit.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400')
+                        : '')
+                    + buildPitSubtotalRow(leagueFilter === 'all' ? '🌏 한미 투구 통산' : `${leagueFilter} 투구 통산`, pitRecs);
+
+                tablesSectionHtml = `
+                    <div class="space-y-4">
+                        ${filterTabsHtml}
+                        <div class="bg-amber-500/10 border border-amber-400/40 rounded-xl p-3 text-center text-xs text-amber-200 font-bold">
+                            🦄 이도류 ${leagueFilter === 'all' ? '한미 통산' : leagueFilter} 합산 WAR: ${(bTot.warNum + pTot.warNum).toFixed(2)} (타격 WAR ${bTot.war} + 투구 WAR ${pTot.war})
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-emerald-400 mb-2">🏏 연도별 · 통산 타격 기록</div>
+                            <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                                <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                                    <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+                                        <tr>
+                                            <th class="py-2 px-2">연도(나이)</th><th class="py-2 px-2">리그</th><th class="py-2 px-2">경기</th><th class="py-2 px-2">타석</th><th class="py-2 px-2">안타</th><th class="py-2 px-2">홈런</th><th class="py-2 px-2">타점</th><th class="py-2 px-2">도루</th><th class="py-2 px-2 text-emerald-400">타율</th><th class="py-2 px-2 text-amber-400">OPS</th><th class="py-2 px-2 text-rose-400">wRC+</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-800/70 text-slate-200">${batEmpty}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-sky-400 mb-2">🔥 연도별 · 통산 투구 기록</div>
+                            <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                                <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                                    <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">
+                                        <tr>
+                                            <th class="py-2 px-2">연도(나이)</th><th class="py-2 px-2">리그</th><th class="py-2 px-2">경기</th><th class="py-2 px-2">이닝</th><th class="py-2 px-2">승-패</th><th class="py-2 px-2">탈삼진</th><th class="py-2 px-2 text-sky-400">ERA</th><th class="py-2 px-2 text-emerald-400">WHIP</th><th class="py-2 px-2 text-amber-400">K/9</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-800/70 text-slate-200">${pitEmpty}</tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
                 `;
             } else {
-                tableHead = `
-                    <tr>
-                        <th class="py-2 px-2">연도(나이)</th>
-                        <th class="py-2 px-2">리그</th>
-                        <th class="py-2 px-2">경기</th>
-                        <th class="py-2 px-2">이닝</th>
-                        <th class="py-2 px-2">승-패</th>
-                        <th class="py-2 px-2">탈삼진</th>
-                        <th class="py-2 px-2 text-sky-400">ERA</th>
-                        <th class="py-2 px-2 text-emerald-400">WHIP</th>
-                        <th class="py-2 px-2 text-amber-400">K/9</th>
-                    </tr>
-                `;
-                tableRows = p.careerHistory.map(r => `
-                    <tr class="hover:bg-slate-800/40">
-                        <td class="py-2 px-2 font-bold">${r.year} (${r.age}세)</td>
-                        <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
-                        <td class="py-2 px-2">${r.g}</td>
-                        <td class="py-2 px-2">${Number(r.ip).toFixed(1)}</td>
-                        <td class="py-2 px-2 font-bold">${r.wins}승 ${r.losses}패</td>
-                        <td class="py-2 px-2 text-amber-300 font-bold">${r.so}</td>
-                        <td class="py-2 px-2 text-sky-400 font-bold">${r.era}</td>
-                        <td class="py-2 px-2 text-emerald-300">${r.whip}</td>
-                        <td class="py-2 px-2 text-amber-400">${r.k9}</td>
-                    </tr>
-                `).join('');
-                const tot = calcPitcherMetrics(aggregatePitcherRecords(p.careerHistory));
-                tableRows += `
-                    <tr class="bg-slate-950 font-black text-white border-t-2 border-slate-700">
-                        <td class="py-2.5 px-2 text-amber-400" colspan="2">한미 통산 (${p.careerHistory.length}년)</td>
-                        <td class="py-2.5 px-2">${tot.g}</td>
-                        <td class="py-2.5 px-2">${tot.ip.toFixed(1)}</td>
-                        <td class="py-2.5 px-2 text-emerald-400">${tot.wins}승 ${tot.losses}패</td>
-                        <td class="py-2.5 px-2 text-amber-400">${tot.so}</td>
-                        <td class="py-2.5 px-2 text-sky-400">${tot.era}</td>
-                        <td class="py-2.5 px-2 text-emerald-400">${tot.whip}</td>
-                        <td class="py-2.5 px-2 text-amber-400">${tot.k9}</td>
-                    </tr>
+                const filtered = filterRecs(p.careerHistory || []);
+                let tableHead = '';
+                let tableRows = '';
+                if (isBat) {
+                    tableHead = `
+                        <tr>
+                            <th class="py-2 px-2">연도(나이)</th>
+                            <th class="py-2 px-2">리그</th>
+                            <th class="py-2 px-2">경기</th>
+                            <th class="py-2 px-2">타석</th>
+                            <th class="py-2 px-2">안타</th>
+                            <th class="py-2 px-2">홈런</th>
+                            <th class="py-2 px-2">타점</th>
+                            <th class="py-2 px-2">도루</th>
+                            <th class="py-2 px-2 text-emerald-400">타율</th>
+                            <th class="py-2 px-2 text-amber-400">OPS</th>
+                            <th class="py-2 px-2 text-rose-400">wRC+</th>
+                        </tr>
+                    `;
+                    if (filtered.length === 0) {
+                        tableRows = `<tr><td colspan="11" class="py-6 text-slate-500">해당 리그 기록이 없습니다.</td></tr>`;
+                    } else {
+                        tableRows = filtered.map(r => `
+                            <tr class="hover:bg-slate-800/40">
+                                <td class="py-2 px-2 font-bold">${r.year}${champMark(r)} (${r.age}세)</td>
+                                <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
+                                <td class="py-2 px-2">${r.g}</td>
+                                <td class="py-2 px-2">${r.pa}</td>
+                                <td class="py-2 px-2">${r.h}</td>
+                                <td class="py-2 px-2 text-amber-300 font-bold">${r.hr}</td>
+                                <td class="py-2 px-2">${r.rbi}</td>
+                                <td class="py-2 px-2">${r.sb}</td>
+                                <td class="py-2 px-2 text-emerald-400 font-bold">${r.avg}</td>
+                                <td class="py-2 px-2 text-amber-400 font-bold">${r.ops}</td>
+                                <td class="py-2 px-2 text-rose-400 font-bold">${r.wrcPlus}</td>
+                            </tr>
+                        `).join('');
+                        if (leagueFilter === 'all' && kboCount > 0 && mlbCount > 0) {
+                            tableRows += buildBatSubtotalRow('🇰🇷 KBO 통산', refSplit.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400');
+                            tableRows += buildBatSubtotalRow('🇺🇸 MLB 통산', refSplit.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400');
+                        }
+                        tableRows += buildBatSubtotalRow(leagueFilter === 'all' ? '🌏 한미 통산' : `${leagueFilter} 통산`, filtered);
+                    }
+                } else {
+                    tableHead = `
+                        <tr>
+                            <th class="py-2 px-2">연도(나이)</th>
+                            <th class="py-2 px-2">리그</th>
+                            <th class="py-2 px-2">경기</th>
+                            <th class="py-2 px-2">이닝</th>
+                            <th class="py-2 px-2">승-패</th>
+                            <th class="py-2 px-2">탈삼진</th>
+                            <th class="py-2 px-2 text-sky-400">ERA</th>
+                            <th class="py-2 px-2 text-emerald-400">WHIP</th>
+                            <th class="py-2 px-2 text-amber-400">K/9</th>
+                        </tr>
+                    `;
+                    if (filtered.length === 0) {
+                        tableRows = `<tr><td colspan="9" class="py-6 text-slate-500">해당 리그 기록이 없습니다.</td></tr>`;
+                    } else {
+                        tableRows = filtered.map(r => `
+                            <tr class="hover:bg-slate-800/40">
+                                <td class="py-2 px-2 font-bold">${r.year}${champMark(r)} (${r.age}세)</td>
+                                <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
+                                <td class="py-2 px-2">${r.g}</td>
+                                <td class="py-2 px-2">${Number(r.ip).toFixed(1)}</td>
+                                <td class="py-2 px-2 font-bold">${r.wins}승 ${r.losses}패</td>
+                                <td class="py-2 px-2 text-amber-300 font-bold">${r.so}</td>
+                                <td class="py-2 px-2 text-sky-400 font-bold">${r.era}</td>
+                                <td class="py-2 px-2 text-emerald-300">${r.whip}</td>
+                                <td class="py-2 px-2 text-amber-400">${r.k9}</td>
+                            </tr>
+                        `).join('');
+                        if (leagueFilter === 'all' && kboCount > 0 && mlbCount > 0) {
+                            tableRows += buildPitSubtotalRow('🇰🇷 KBO 통산', refSplit.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400');
+                            tableRows += buildPitSubtotalRow('🇺🇸 MLB 통산', refSplit.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400');
+                        }
+                        tableRows += buildPitSubtotalRow(leagueFilter === 'all' ? '🌏 한미 통산' : `${leagueFilter} 통산`, filtered);
+                    }
+                }
+                tablesSectionHtml = `
+                    <div>
+                        <div class="text-xs font-bold text-slate-400 mb-2">연도별 상세 성적 아카이브 (리그별 필터 지원)</div>
+                        ${filterTabsHtml}
+                        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                            <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
+                                <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">${tableHead}</thead>
+                                <tbody class="divide-y divide-slate-800/70 text-slate-200">${tableRows}</tbody>
+                            </table>
+                        </div>
+                    </div>
                 `;
             }
+
+            const aggAwards = aggregateCareerAwards(p.awards || []);
+            const hofAwardsHtml = aggAwards.length > 0
+                ? `<div class="bg-slate-950/80 border border-amber-500/25 rounded-xl p-3.5">
+                    <div class="text-xs font-black text-amber-400 mb-2">🎬 통산 수상 실적 요약</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${aggAwards.map(a => `<span class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs font-bold text-slate-100">${a.icon} ${a.title} <strong class="text-amber-300">${a.count}회</strong></span>`).join('')}
+                    </div>
+                   </div>`
+                : '';
 
             area.innerHTML = `
                 <div class="space-y-4">
@@ -5868,17 +6616,9 @@
                         </div>
                     </div>
 
+                    ${hofAwardsHtml}
                     ${renderKboCompCardHTML(findClosestKBOLegend(p), p.name)}
-
-                    <div>
-                        <div class="text-xs font-bold text-slate-400 mb-2">연도별 상세 성적 아카이브 (KBO · MLB)</div>
-                        <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70">
-                            <table class="w-full text-xs text-center border-collapse whitespace-nowrap">
-                                <thead class="bg-slate-950 text-slate-400 border-b border-slate-800">${tableHead}</thead>
-                                <tbody class="divide-y divide-slate-800/70 text-slate-200">${tableRows}</tbody>
-                            </table>
-                        </div>
-                    </div>
+                    ${tablesSectionHtml}
                 </div>
             `;
         }
@@ -5901,12 +6641,15 @@
                 `은퇴한 ${p.name} 선수를 현역으로 복귀시켜 커리어를 계속 이어가시겠습니까?`,
                 () => {
                     const isBat = p.position === 'batter';
+                    const isTwoWay = p.position === 'twoway';
                     const league = MLB_TEAMS.includes(p.team) ? 'MLB' : 'KBO';
                     const restoredStats = (p.stats && Object.keys(p.stats).length > 0)
                         ? { ...p.stats }
-                        : (isBat
-                            ? { contact: 76, power: 75, speed: 72, defense: 74, eye: 75 }
-                            : { velocity: 76, control: 76, breaking: 75, stamina: 74 });
+                        : (isTwoWay
+                            ? { contact: 75, power: 75, speed: 72, defense: 65, eye: 74, velocity: 76, control: 75, breaking: 74, stamina: 76 }
+                            : isBat
+                                ? { contact: 76, power: 75, speed: 72, defense: 74, eye: 75 }
+                                : { velocity: 76, control: 76, breaking: 75, stamina: 74 });
 
                     const nextYear = (p.endYear || 2040) + 1;
                     const nextAge = Math.min(39, (p.retiredAge || 35) + 1);
@@ -5938,7 +6681,7 @@
                         condition: '최상 🔥',
                         injuredHalves: 0,
                         stats: restoredStats,
-                        selectedTraining: isBat ? 'contact' : 'velocity',
+                        selectedTraining: isTwoWay ? 'twoway_mix' : isBat ? 'contact' : 'velocity',
                         selectedPace: 'normal',
                         currentSeason: createEmptySeasonRecord(p.position, league),
                         careerHistory: p.careerHistory ? JSON.parse(JSON.stringify(p.careerHistory)) : [],
@@ -5998,6 +6741,7 @@
                             <select id="imp-pos" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-bold">
                                 <option value="batter">야수 (타자)</option>
                                 <option value="pitcher">투수</option>
+                                <option value="twoway">🦄 이도류 (투타겸업)</option>
                             </select>
                         </div>
                         <div>
@@ -6024,7 +6768,13 @@
             const lg = MLB_TEAMS.includes(team) ? 'MLB' : 'KBO';
             const history = [];
             for (let i = 0; i < seasons; i++) {
-                if (pos === 'batter') {
+                if (pos === 'twoway') {
+                    const bRec = { year: 2026 + i, age: 18 + i, league: lg, team, g: 132, pa: 510, ab: 450, h: 138, singles: 88, doubles: 24, triples: 2, hr: 24, rbi: 82, runs: 78, sb: 12, cs: 3, bb: 52, hbp: 4, sf: 4, so: 85 };
+                    const pRec = { year: 2026 + i, age: 18 + i, league: lg, team, g: 24, ip: 142, wins: 11, losses: 5, er: 44, hitsAllowed: 120, bb: 36, hbp: 3, hrAllowed: 11, so: 148 };
+                    const bm = calcBatterMetrics(bRec, 'DH');
+                    const pm = calcPitcherMetrics(pRec);
+                    history.push({ year: 2026 + i, age: 18 + i, league: lg, team, batting: bm, pitching: pm, combinedWar: Number((bm.warNum + pm.warNum).toFixed(2)) });
+                } else if (pos === 'batter') {
                     const rec = { year: 2026 + i, age: 18 + i, league: lg, team, g: 138, pa: 540, ab: 480, h: 150, singles: 100, doubles: 26, triples: 2, hr: 22, rbi: 85, runs: 80, sb: 10, cs: 3, bb: 50, hbp: 5, sf: 5, so: 75 };
                     history.push({ ...rec, ...calcBatterMetrics(rec) });
                 } else {
@@ -6060,6 +6810,22 @@
         // ==========================================
         function findClosestKBOLegend(playerData) {
             const history = playerData.careerHistory || [];
+            if (playerData.position === 'twoway') {
+                const bTot = calcBatterMetrics(aggregateBatterRecords(getSplitLeagueRecords(playerData, false, 'batter').all));
+                const pTot = calcPitcherMetrics(aggregatePitcherRecords(getSplitLeagueRecords(playerData, false, 'pitcher').all));
+                const gFactor = bTot.g > 0 ? (144 / bTot.g) : 0;
+                const myHr144 = bTot.hr * gFactor;
+                return {
+                    legend: {
+                        name: '오타니 쇼헤이 · 김성한',
+                        title: '투타겸업 유니콘 · KBO·MLB 전설의 이도류',
+                        desc: '마운드에서는 강속구 에이스로, 타석에서는 거포 슬러거로 활약하며 야구 역사를 새로 쓴 전설적인 투타겸업 슈퍼스타'
+                    },
+                    similarity: 96,
+                    mySummary: `타율 ${bTot.avg} · ${bTot.hr}홈런 · OPS ${bTot.ops} / ERA ${pTot.era} · ${pTot.wins}승 · ${pTot.so}K`,
+                    compSummary: `투타겸업 통산 합산 WAR ${(bTot.warNum + pTot.warNum).toFixed(2)} (144G환산 ${Math.round(myHr144)}HR)`
+                };
+            }
             const isBatter = playerData.position === 'batter';
 
             if (isBatter) {
@@ -6154,28 +6920,275 @@
             `;
         }
 
-        function openCareerModal() {
+        let currentCareerLeagueFilter = 'all';
+
+        function switchCareerLeagueFilter(filter) {
+            currentCareerLeagueFilter = filter;
+            openCareerModal(filter);
+        }
+
+        function openCareerModal(filterOverride = null) {
             if (!gameState) return;
+            if (filterOverride) currentCareerLeagueFilter = filterOverride;
+            const filter = currentCareerLeagueFilter || 'all';
+
             const modal = document.getElementById('modal-career');
             const head = document.getElementById('career-table-head');
             const body = document.getElementById('career-table-body');
+            const filterBar = document.getElementById('career-league-filter-bar');
             document.getElementById('modal-career-subtitle').textContent =
-                `${gameState.name} (${gameState.team} · ${gameState.handedness}) 한미 통산 기록`;
+                `${gameState.name} (${gameState.team} · ${gameState.handedness}) 연도별 성적 및 리그별 통산 기록`;
 
-            const activePosForModal = gameState.position === 'twoway' ? (gameState.twowayTab || 'batter') : gameState.position;
+            const isTwoWay = gameState.position === 'twoway';
+            const refSplit = getSplitLeagueRecords(gameState, true, isTwoWay ? 'batter' : gameState.position);
+            const kboCnt = refSplit.kboList.length;
+            const mlbCnt = refSplit.mlbList.length;
+
+            if (filterBar) {
+                filterBar.innerHTML = `
+                    <button type="button" onclick="switchCareerLeagueFilter('all')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${filter === 'all' ? 'bg-amber-400 text-slate-950 shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'}">
+                        🌏 전체 통합 (${refSplit.all.length}시즌)
+                    </button>
+                    <button type="button" onclick="switchCareerLeagueFilter('KBO')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${filter === 'KBO' ? 'bg-sky-500 text-slate-950 shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'}">
+                        🇰🇷 KBO 리그 (${kboCnt}시즌)
+                    </button>
+                    <button type="button" onclick="switchCareerLeagueFilter('MLB')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${filter === 'MLB' ? 'bg-rose-500 text-white shadow' : 'bg-slate-900 text-slate-300 hover:bg-slate-800 border border-slate-700'}">
+                        🇺🇸 MLB 리그 (${mlbCnt}시즌)
+                    </button>
+                `;
+            }
+
+            const applyFilter = (arr) => filter === 'all' ? arr : arr.filter(r => (r.league || 'KBO') === filter);
+            const getChampIcon = (r) => {
+                if (r.isChampion) return ' <span title="리그 우승">🏆</span>';
+                const orig = (gameState.careerHistory || []).find(h => h.year === r.year && (h.league || 'KBO') === (r.league || 'KBO'));
+                return (orig && orig.isChampion) ? ' <span title="리그 우승">🏆</span>' : '';
+            };
+
+            const batSubtotalRow = (label, list, rowCls = 'bg-slate-950 font-black text-white border-t-2 border-slate-700', labelCls = 'text-amber-400') => {
+                if (!list || list.length === 0) return '';
+                const t = calcBatterMetrics(aggregateBatterRecords(list));
+                return `
+                    <tr class="${rowCls}">
+                        <td class="py-2.5 px-2.5 ${labelCls}" colspan="2">${label} (${list.length}시즌)</td>
+                        <td class="py-2.5 px-2">${t.g}</td>
+                        <td class="py-2.5 px-2">${t.pa}</td>
+                        <td class="py-2.5 px-2">${t.h}</td>
+                        <td class="py-2.5 px-2">${t.doubles}</td>
+                        <td class="py-2.5 px-2">${t.triples}</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.hr}</td>
+                        <td class="py-2.5 px-2">${t.rbi}</td>
+                        <td class="py-2.5 px-2">${t.sb}</td>
+                        <td class="py-2.5 px-2 text-emerald-400">${t.avg}</td>
+                        <td class="py-2.5 px-2 text-sky-400">${t.obp}</td>
+                        <td class="py-2.5 px-2 text-indigo-400">${t.slg}</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.ops}</td>
+                        <td class="py-2.5 px-2 text-rose-400">${t.wrcPlus}</td>
+                        <td class="py-2.5 px-2 text-orange-400">${t.owar}</td>
+                        <td class="py-2.5 px-2 text-teal-400">${t.dwar}</td>
+                    </tr>
+                `;
+            };
+
+            const pitSubtotalRow = (label, list, rowCls = 'bg-slate-950 font-black text-white border-t-2 border-slate-700', labelCls = 'text-amber-400') => {
+                if (!list || list.length === 0) return '';
+                const t = calcPitcherMetrics(aggregatePitcherRecords(list));
+                return `
+                    <tr class="${rowCls}">
+                        <td class="py-2.5 px-2.5 ${labelCls}" colspan="2">${label} (${list.length}시즌)</td>
+                        <td class="py-2.5 px-2">${t.g}</td>
+                        <td class="py-2.5 px-2">${t.ip.toFixed(1)}</td>
+                        <td class="py-2.5 px-2 text-emerald-400">${t.wins}승 ${t.losses}패</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.so}</td>
+                        <td class="py-2.5 px-2">${t.hitsAllowed}</td>
+                        <td class="py-2.5 px-2">${t.bb}</td>
+                        <td class="py-2.5 px-2 text-sky-400">${t.era}</td>
+                        <td class="py-2.5 px-2 text-emerald-400">${t.whip}</td>
+                        <td class="py-2.5 px-2 text-indigo-400">${t.fip}</td>
+                        <td class="py-2.5 px-2 text-amber-400">${t.k9}</td>
+                        <td class="py-2.5 px-2 text-orange-400">${t.war}</td>
+                        <td class="py-2.5 px-2 text-teal-400">${t.dwar}</td>
+                    </tr>
+                `;
+            };
+
+            if (isTwoWay) {
+                const batSplit = getSplitLeagueRecords(gameState, true, 'batter');
+                const pitSplit = getSplitLeagueRecords(gameState, true, 'pitcher');
+                const mapWithCur = (arr, isPit) => arr.map((r, idx) => {
+                    const isLastCur = !gameState.isRetired && idx === arr.length - 1 && (gameState.currentSeason[isPit ? 'pitching' : 'batting'].g > 0);
+                    return { ...r, yearLabel: isLastCur ? `${gameState.year}(진행중)` : (r.year || gameState.year), age: r.age || gameState.age };
+                });
+
+                const batRecords = applyFilter(mapWithCur(batSplit.all, false));
+                const pitRecords = applyFilter(mapWithCur(pitSplit.all, true));
+
+                if (batRecords.length === 0 && pitRecords.length === 0) {
+                    head.innerHTML = '';
+                    body.innerHTML = `<tr><td class="py-10 text-slate-400">해당 리그의 경기 기록이 아직 없습니다.</td></tr>`;
+                } else {
+                    const bTot = calcBatterMetrics(aggregateBatterRecords(batRecords));
+                    const pTot = calcPitcherMetrics(aggregatePitcherRecords(pitRecords));
+                    head.innerHTML = `
+                        <tr>
+                            <th colspan="17" class="py-2 px-3 text-left text-emerald-400 bg-emerald-950/30 font-black">
+                                🏏 이도류 ${filter === 'all' ? '한미 통산' : filter} 타격 누적 기록 (합산 WAR ${(bTot.warNum + pTot.warNum).toFixed(2)} = 타격 ${bTot.war} + 투구 ${pTot.war})
+                            </th>
+                        </tr>
+                        <tr>
+                            <th class="py-2 px-2.5">연도(나이)</th>
+                            <th class="py-2 px-2">리그</th>
+                            <th class="py-2 px-2">경기</th>
+                            <th class="py-2 px-2">타석</th>
+                            <th class="py-2 px-2">안타</th>
+                            <th class="py-2 px-2">2루타</th>
+                            <th class="py-2 px-2">3루타</th>
+                            <th class="py-2 px-2 text-amber-400">홈런</th>
+                            <th class="py-2 px-2">타점</th>
+                            <th class="py-2 px-2">도루</th>
+                            <th class="py-2 px-2 text-emerald-400">타율</th>
+                            <th class="py-2 px-2 text-sky-400">출루율</th>
+                            <th class="py-2 px-2 text-indigo-400">장타율</th>
+                            <th class="py-2 px-2 text-amber-400">OPS</th>
+                            <th class="py-2 px-2 text-rose-400">wRC+</th>
+                            <th class="py-2 px-2 text-orange-400">oWAR</th>
+                            <th class="py-2 px-2 text-teal-400">dWAR</th>
+                        </tr>
+                    `;
+
+                    let html = batRecords.map(r => {
+                        const rm = r.owar !== undefined ? r : calcBatterMetrics(r, 'DH');
+                        return `
+                            <tr class="hover:bg-slate-800/40">
+                                <td class="py-2 px-2.5 font-bold">${r.yearLabel}${getChampIcon(r)} (${r.age}세)</td>
+                                <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
+                                <td class="py-2 px-2">${rm.g}</td>
+                                <td class="py-2 px-2">${rm.pa}</td>
+                                <td class="py-2 px-2">${rm.h}</td>
+                                <td class="py-2 px-2">${rm.doubles}</td>
+                                <td class="py-2 px-2">${rm.triples}</td>
+                                <td class="py-2 px-2 font-bold text-amber-300">${rm.hr}</td>
+                                <td class="py-2 px-2">${rm.rbi}</td>
+                                <td class="py-2 px-2">${rm.sb}</td>
+                                <td class="py-2 px-2 font-bold text-emerald-400">${rm.avg}</td>
+                                <td class="py-2 px-2 text-sky-300">${rm.obp}</td>
+                                <td class="py-2 px-2 text-indigo-300">${rm.slg}</td>
+                                <td class="py-2 px-2 font-bold text-amber-400">${rm.ops}</td>
+                                <td class="py-2 px-2 font-bold text-rose-400">${rm.wrcPlus}</td>
+                                <td class="py-2 px-2 font-bold text-orange-400">${rm.owar}</td>
+                                <td class="py-2 px-2 font-bold text-teal-400">${rm.dwar}</td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                    if (filter === 'all' && kboCnt > 0 && mlbCnt > 0) {
+                        html += batSubtotalRow('🇰🇷 KBO 타격 통산', batSplit.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400');
+                        html += batSubtotalRow('🇺🇸 MLB 타격 통산', batSplit.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400');
+                    }
+                    html += batSubtotalRow(filter === 'all' ? '🌏 타격 통산' : `${filter} 타격 통산`, batRecords);
+
+                    html += `
+                        <tr>
+                            <th colspan="17" class="py-2 px-3 text-left text-sky-400 bg-sky-950/30 font-black border-t-4 border-slate-800">
+                                🔥 이도류 ${filter === 'all' ? '한미 통산' : filter} 투구 누적 기록
+                            </th>
+                        </tr>
+                        <tr class="bg-slate-950 text-slate-400 font-bold">
+                            <th class="py-2 px-2.5">연도(나이)</th>
+                            <th class="py-2 px-2">리그</th>
+                            <th class="py-2 px-2">경기</th>
+                            <th class="py-2 px-2">이닝</th>
+                            <th class="py-2 px-2" colspan="2">승-패</th>
+                            <th class="py-2 px-2">탈삼진</th>
+                            <th class="py-2 px-2">피안타</th>
+                            <th class="py-2 px-2">볼넷</th>
+                            <th class="py-2 px-2">자책점</th>
+                            <th class="py-2 px-2 text-sky-400">ERA</th>
+                            <th class="py-2 px-2 text-emerald-400">WHIP</th>
+                            <th class="py-2 px-2 text-indigo-400">FIP</th>
+                            <th class="py-2 px-2 text-amber-400">K/9</th>
+                            <th class="py-2 px-2 text-orange-400">투구WAR</th>
+                            <th class="py-2 px-2 text-teal-400">dWAR</th>
+                            <th class="py-2 px-2 text-amber-300">합산WAR</th>
+                        </tr>
+                    `;
+
+                    html += pitRecords.map((r, i) => {
+                        const rm = r.war !== undefined ? r : calcPitcherMetrics(r);
+                        const bRow = batRecords[i] ? (batRecords[i].war !== undefined ? batRecords[i] : calcBatterMetrics(batRecords[i], 'DH')) : { warNum: 0 };
+                        return `
+                            <tr class="hover:bg-slate-800/40">
+                                <td class="py-2 px-2.5 font-bold">${r.yearLabel}${getChampIcon(r)} (${r.age}세)</td>
+                                <td class="py-2 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
+                                <td class="py-2 px-2">${rm.g}</td>
+                                <td class="py-2 px-2">${Number(rm.ip).toFixed(1)}</td>
+                                <td class="py-2 px-2 font-bold" colspan="2">${rm.wins}승 ${rm.losses}패</td>
+                                <td class="py-2 px-2 text-amber-300 font-bold">${rm.so}</td>
+                                <td class="py-2 px-2">${rm.hitsAllowed}</td>
+                                <td class="py-2 px-2">${rm.bb}</td>
+                                <td class="py-2 px-2">${rm.er}</td>
+                                <td class="py-2 px-2 font-bold text-sky-400">${rm.era}</td>
+                                <td class="py-2 px-2 text-emerald-300">${rm.whip}</td>
+                                <td class="py-2 px-2 text-indigo-300">${rm.fip}</td>
+                                <td class="py-2 px-2 text-amber-400">${rm.k9}</td>
+                                <td class="py-2 px-2 font-bold text-orange-400">${rm.war}</td>
+                                <td class="py-2 px-2 font-bold text-teal-400">${rm.dwar}</td>
+                                <td class="py-2 px-2 font-black text-amber-300">${(Number(bRow.warNum || 0) + Number(rm.warNum || 0)).toFixed(2)}</td>
+                            </tr>
+                        `;
+                    }).join('');
+
+                    const twPitSumRow = (lbl, list, bList, rCls, lCls) => {
+                        if (!list || list.length === 0) return '';
+                        const pt = calcPitcherMetrics(aggregatePitcherRecords(list));
+                        const bt = calcBatterMetrics(aggregateBatterRecords(bList || []));
+                        return `
+                            <tr class="${rCls}">
+                                <td class="py-2.5 px-2.5 ${lCls}" colspan="2">${lbl} (${list.length}시즌)</td>
+                                <td class="py-2.5 px-2">${pt.g}</td>
+                                <td class="py-2.5 px-2">${pt.ip.toFixed(1)}</td>
+                                <td class="py-2.5 px-2 text-emerald-400" colspan="2">${pt.wins}승 ${pt.losses}패</td>
+                                <td class="py-2.5 px-2 text-amber-400">${pt.so}</td>
+                                <td class="py-2.5 px-2">${pt.hitsAllowed}</td>
+                                <td class="py-2.5 px-2">${pt.bb}</td>
+                                <td class="py-2.5 px-2">${pt.er}</td>
+                                <td class="py-2.5 px-2 text-sky-400">${pt.era}</td>
+                                <td class="py-2.5 px-2 text-emerald-400">${pt.whip}</td>
+                                <td class="py-2.5 px-2 text-indigo-400">${pt.fip}</td>
+                                <td class="py-2.5 px-2 text-amber-400">${pt.k9}</td>
+                                <td class="py-2.5 px-2 text-orange-400">${pt.war}</td>
+                                <td class="py-2.5 px-2 text-teal-400">${pt.dwar}</td>
+                                <td class="py-2.5 px-2 text-amber-300">${(bt.warNum + pt.warNum).toFixed(2)}</td>
+                            </tr>
+                        `;
+                    };
+
+                    if (filter === 'all' && kboCnt > 0 && mlbCnt > 0) {
+                        html += twPitSumRow('🇰🇷 KBO 투구 통산', pitSplit.kboList, batSplit.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400');
+                        html += twPitSumRow('🇺🇸 MLB 투구 통산', pitSplit.mlbList, batSplit.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400');
+                    }
+                    html += twPitSumRow(filter === 'all' ? '🌏 투구 통산' : `${filter} 투구 통산`, pitRecords, batRecords, 'bg-slate-950 font-black text-white border-t-2 border-slate-700', 'text-amber-400');
+                    body.innerHTML = html;
+                }
+                modal.classList.remove('hidden');
+                return;
+            }
+
+            const activePosForModal = gameState.position;
             const splitForModal = getSplitLeagueRecords(gameState, true, activePosForModal);
-            const records = splitForModal.all.map((r, idx) => {
-                const isLastCur = !gameState.isRetired && idx === splitForModal.all.length - 1 && (gameState.position === 'twoway' ? (gameState.currentSeason[activePosForModal === 'pitcher' ? 'pitching' : 'batting'].g > 0) : gameState.currentSeason.g > 0);
+            const mappedAll = splitForModal.all.map((r, idx) => {
+                const isLastCur = !gameState.isRetired && idx === splitForModal.all.length - 1 && gameState.currentSeason.g > 0;
                 return {
                     ...r,
-                    year: isLastCur ? `${gameState.year}(진행중)` : (r.year || gameState.year),
+                    yearLabel: isLastCur ? `${gameState.year}(진행중)` : (r.year || gameState.year),
                     age: r.age || gameState.age
                 };
             });
+            const records = applyFilter(mappedAll);
 
             if (records.length === 0) {
                 head.innerHTML = '';
-                body.innerHTML = `<tr><td class="py-10 text-slate-400">아직 완료된 경기 기록이 없습니다. 시즌을 진행해 보세요!</td></tr>`;
+                body.innerHTML = `<tr><td class="py-10 text-slate-400">해당 리그의 완료된 경기 기록이 없습니다.</td></tr>`;
             } else if (activePosForModal === 'batter') {
                 head.innerHTML = `
                     <tr>
@@ -6202,7 +7215,7 @@
                     const rm = r.owar !== undefined ? r : calcBatterMetrics(r);
                     return `
                     <tr class="hover:bg-slate-800/40">
-                        <td class="py-2.5 px-2.5 font-bold">${r.year} (${r.age}세)</td>
+                        <td class="py-2.5 px-2.5 font-bold">${r.yearLabel}${getChampIcon(r)} (${r.age}세)</td>
                         <td class="py-2.5 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
                         <td class="py-2.5 px-2">${rm.g}</td>
                         <td class="py-2.5 px-2">${rm.pa}</td>
@@ -6222,27 +7235,11 @@
                     </tr>
                 `; }).join('');
 
-                const tot = calcBatterMetrics(aggregateBatterRecords(records));
-                body.innerHTML += `
-                    <tr class="bg-slate-950 font-black text-white border-t-2 border-slate-700">
-                        <td class="py-3 px-2.5 text-amber-400" colspan="2">한미 통산 (${records.length}시즌)</td>
-                        <td class="py-3 px-2">${tot.g}</td>
-                        <td class="py-3 px-2">${tot.pa}</td>
-                        <td class="py-3 px-2">${tot.h}</td>
-                        <td class="py-3 px-2">${tot.doubles}</td>
-                        <td class="py-3 px-2">${tot.triples}</td>
-                        <td class="py-3 px-2 text-amber-400">${tot.hr}</td>
-                        <td class="py-3 px-2">${tot.rbi}</td>
-                        <td class="py-3 px-2">${tot.sb}</td>
-                        <td class="py-3 px-2 text-emerald-400">${tot.avg}</td>
-                        <td class="py-3 px-2 text-sky-400">${tot.obp}</td>
-                        <td class="py-3 px-2 text-indigo-400">${tot.slg}</td>
-                        <td class="py-3 px-2 text-amber-400">${tot.ops}</td>
-                        <td class="py-3 px-2 text-rose-400">${tot.wrcPlus}</td>
-                        <td class="py-3 px-2 text-orange-400">${tot.owar}</td>
-                        <td class="py-3 px-2 text-teal-400">${tot.dwar}</td>
-                    </tr>
-                `;
+                if (filter === 'all' && kboCnt > 0 && mlbCnt > 0) {
+                    body.innerHTML += batSubtotalRow('🇰🇷 KBO 통산', splitForModal.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400');
+                    body.innerHTML += batSubtotalRow('🇺🇸 MLB 통산', splitForModal.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400');
+                }
+                body.innerHTML += batSubtotalRow(filter === 'all' ? '🌏 한미 통산' : `${filter} 통산`, records);
             } else {
                 head.innerHTML = `
                     <tr>
@@ -6266,7 +7263,7 @@
                     const rm = r.war !== undefined ? r : calcPitcherMetrics(r);
                     return `
                     <tr class="hover:bg-slate-800/40">
-                        <td class="py-2.5 px-2.5 font-bold">${r.year} (${r.age}세)</td>
+                        <td class="py-2.5 px-2.5 font-bold">${r.yearLabel}${getChampIcon(r)} (${r.age}세)</td>
                         <td class="py-2.5 px-2"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${r.league === 'MLB' ? 'bg-rose-500/20 text-rose-300' : 'bg-sky-500/20 text-sky-300'}">${r.league || 'KBO'}</span></td>
                         <td class="py-2.5 px-2">${rm.g}</td>
                         <td class="py-2.5 px-2">${Number(rm.ip).toFixed(1)}</td>
@@ -6283,24 +7280,11 @@
                     </tr>
                 `; }).join('');
 
-                const tot = calcPitcherMetrics(aggregatePitcherRecords(records));
-                body.innerHTML += `
-                    <tr class="bg-slate-950 font-black text-white border-t-2 border-slate-700">
-                        <td class="py-3 px-2.5 text-amber-400" colspan="2">한미 통산 (${records.length}시즌)</td>
-                        <td class="py-3 px-2">${tot.g}</td>
-                        <td class="py-3 px-2">${tot.ip.toFixed(1)}</td>
-                        <td class="py-3 px-2 text-emerald-400">${tot.wins}승 ${tot.losses}패</td>
-                        <td class="py-3 px-2 text-amber-400">${tot.so}</td>
-                        <td class="py-3 px-2">${tot.hitsAllowed}</td>
-                        <td class="py-3 px-2">${tot.bb}</td>
-                        <td class="py-3 px-2 text-sky-400">${tot.era}</td>
-                        <td class="py-3 px-2 text-emerald-400">${tot.whip}</td>
-                        <td class="py-3 px-2 text-indigo-400">${tot.fip}</td>
-                        <td class="py-3 px-2 text-amber-400">${tot.k9}</td>
-                        <td class="py-3 px-2 text-orange-400">${tot.war}</td>
-                        <td class="py-3 px-2 text-teal-400">${tot.dwar}</td>
-                    </tr>
-                `;
+                if (filter === 'all' && kboCnt > 0 && mlbCnt > 0) {
+                    body.innerHTML += pitSubtotalRow('🇰🇷 KBO 통산', splitForModal.kboList, 'bg-sky-950/25 font-bold text-slate-100 border-t border-slate-700', 'text-sky-400');
+                    body.innerHTML += pitSubtotalRow('🇺🇸 MLB 통산', splitForModal.mlbList, 'bg-rose-950/25 font-bold text-slate-100', 'text-rose-400');
+                }
+                body.innerHTML += pitSubtotalRow(filter === 'all' ? '🌏 한미 통산' : `${filter} 통산`, records);
             }
 
             modal.classList.remove('hidden');
@@ -6347,7 +7331,7 @@
             if (manwon >= 10000) {
                 const eok = Math.floor(manwon / 10000);
                 const rest = manwon % 10000;
-                return rest > 0 ? `${eok}억 ${rest.toLocaleString()}만원` : `${eok}억원`;
+                return rest > 0 ? `${eok.toLocaleString()}억 ${rest.toLocaleString()}만원` : `${eok.toLocaleString()}억원`;
             }
             return `${manwon.toLocaleString()}만원`;
         }
@@ -6430,12 +7414,13 @@
 
         function renderShareModalForPlayer(playerObj, isRetiredFlag) {
             const isBatter = playerObj.position === 'batter';
-            const split = getSplitLeagueRecords(playerObj, !isRetiredFlag);
+            const isTwoWay = playerObj.position === 'twoway';
+            const split = getSplitLeagueRecords(playerObj, !isRetiredFlag, 'batter');
             const records = split.all;
             const hasMlb = split.mlbList.length > 0;
 
             const careerYear = Math.max(1, records.length);
-            const ovrValues = playerObj.stats ? Object.values(playerObj.stats) : [];
+            const ovrValues = playerObj.stats ? Object.values(playerObj.stats).map(Number) : [];
             const ovr = ovrValues.length > 0 ? Math.round(ovrValues.reduce((a, b) => a + b, 0) / ovrValues.length) : 85;
             const teamCol = TEAM_COLORS[playerObj.team] || { cap: '#065f46', brim: '#047857', accent: '#6ee7b7' };
             const displayAge = isRetiredFlag ? (playerObj.retiredAge || playerObj.age || 36) : playerObj.age;
@@ -6453,7 +7438,22 @@
                     : `🗳️ 명예의 전당 기자단 최고 득표율 ${voteInfo.bestVote.toFixed(1)}%`)
                 : '';
 
-            if (isBatter) {
+            if (isTwoWay) {
+                const bTot = calcBatterMetrics(aggregateBatterRecords(getSplitLeagueRecords(playerObj, !isRetiredFlag, 'batter').all));
+                const pTot = calcPitcherMetrics(aggregatePitcherRecords(getSplitLeagueRecords(playerObj, !isRetiredFlag, 'pitcher').all));
+                statBoxes = [
+                    { label: '통산 타율/홈런', val: `${bTot.avg} / ${bTot.hr}HR`, color: '#34d399' },
+                    { label: '통산 OPS/타점', val: `${bTot.ops} / ${bTot.rbi}`, color: '#fbbf24' },
+                    { label: '통산 ERA/다승', val: `${pTot.era} / ${pTot.wins}승`, color: '#38bdf8' },
+                    { label: '탈삼진/합산WAR', val: `${pTot.so}K / ${(bTot.warNum + pTot.warNum).toFixed(1)}`, color: '#fb7185' }
+                ];
+                shareLines = [
+                    `🦄 [프로야구 인생극장 · 이도류] ${playerObj.name} (${playerObj.team} · ${playerObj.handedness || '우투좌타'})`,
+                    `📊 ${isRetiredFlag ? `최종 은퇴 커리어 (${careerYear}시즌 활약)` : `${displayAge}세 · 프로 ${careerYear}년차`} (OVR ${ovr})`,
+                    `🏏 ${hasMlb ? '한미 통산' : '통산'} 타격: 타율 ${bTot.avg} · ${bTot.h}안타 · ${bTot.hr}홈런 · ${bTot.rbi}타점 · OPS ${bTot.ops}`,
+                    `🔥 ${hasMlb ? '한미 통산' : '통산'} 투구: ERA ${pTot.era} · ${pTot.wins}승 ${pTot.losses}패 · ${pTot.so}탈삼진 · WHIP ${pTot.whip}`
+                ];
+            } else if (isBatter) {
                 const tot = calcBatterMetrics(aggregateBatterRecords(records));
                 statBoxes = [
                     { label: hasMlb ? '한미 통산 타율' : '통산 타율', val: tot.avg, color: '#34d399' },
@@ -6508,7 +7508,7 @@
             drawShareCardCanvas({
                 name: playerObj.name,
                 team: playerObj.team,
-                posText: `${isBatter ? '야수' : '투수'} · ${playerObj.handedness || ''} · ${hasMlb ? '🇰🇷 KBO + 🇺🇸 MLB' : '🇰🇷 KBO'}`,
+                posText: `${isTwoWay ? '🦄 이도류' : isBatter ? '야수' : '투수'} · ${playerObj.handedness || ''} · ${hasMlb ? '🇰🇷 KBO + 🇺🇸 MLB' : '🇰🇷 KBO'}`,
                 statusText: isRetiredFlag ? `FINAL CAREER · ${careerYear}시즌 활약 후 은퇴` : `${playerObj.year}시즌 · ${displayAge}세 (프로 ${careerYear}년차)`,
                 salaryText: `누적 연봉 ${formatMoney(playerObj.totalSalary || 0)} · 수상 ${awards.length}회`,
                 bottomHighlight: hofBadgeLine || legendCompLine || '나만의 야구선수를 신인부터 은퇴까지 육성해 보세요!',
